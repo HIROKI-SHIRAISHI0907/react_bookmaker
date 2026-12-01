@@ -4,6 +4,8 @@ import ForgetPasswordPage from "./pages/auth/ForgetPasswordPage";
 import SignupPage from "./pages/auth/SignUpPage";
 import Dashboard from "./pages/personal/top/Dashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
+import NotFoundPage from "./pages/NotFoundPage";
+import MatchDateOverridePage from "./pages/admin/matchDateOverride/MatchDateOverridePage";
 import AdminProtectedRoute from "./components/AdminProtectedRoute";
 import RequireRole from "./components/RequireRole";
 import TopRedirectByRole from "./components/TopRedirectByRole";
@@ -172,6 +174,7 @@ export default function App() {
                 <Route path="csv-upload/future" element={<FutureCsvUploadPage />} />
                 <Route path="csv-upload/realtime" element={<RealtimeCsvUploadPage />} />
                 <Route path="csv-upload/realtime-data" element={<RealtimeDataCsvUploadPage />} />
+                <Route path="match-date-override" element={<MatchDateOverridePage />} />
                 <Route path="csv-upload/data-category" element={<DataCategoryCsvUploadPage />} />
                 <Route path="csv-upload/cup" element={<CupCsvUploadPage />} />
                 <Route path="csv-upload/status" element={<FileUploadStatusPage />} />
@@ -232,7 +235,8 @@ export default function App() {
             </Route>
           </Route>
 
-          <Route path="*" element={<div style={{ padding: 40 }}>NO ROUTE MATCHED</div>} />
+          {/* 存在しない URL（未ログインでもトップ・ログインへ戻れる。2026-12-01） */}
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </div>
     </>

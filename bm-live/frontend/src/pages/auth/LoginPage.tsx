@@ -216,6 +216,9 @@ export default function LoginPage() {
           <Link to="/signup">新規登録</Link>
           <Link to="/forgot-password">パスワードを忘れた方</Link>
         </div>
+        <div style={{ marginTop: 12, textAlign: "center", fontSize: 13 }}>
+          <Link to="/top" data-testid="link-login-top">ログインせずにトップへ</Link>
+        </div>
       </div>
     </div>
   );

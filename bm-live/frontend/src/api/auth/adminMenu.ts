@@ -66,6 +66,7 @@ const ADMIN_MENU: AdminMenuGroup[] = [
       { label: "大会一括アップロード", to: "csv-upload/cup", desc: "日程を取る大会（大会名・大会URL）を cup_competition_master にまとめて登録" },
       { label: "ファイルアップロード状況管理", to: "csv-upload/status", desc: "CSVアップロードの受付と結果（エラー行）" },
       { label: "データカテゴリ統一管理", to: "data-category", desc: "対戦ごとの dataCategory 上書き" },
+      { label: "試合日時補正", to: "match-date-override", desc: "手動取得の行しか無く、試合予定マスタと紐づかない試合の試合日時（ランキング・順位表の集計用）" },
     ],
   },
   {
