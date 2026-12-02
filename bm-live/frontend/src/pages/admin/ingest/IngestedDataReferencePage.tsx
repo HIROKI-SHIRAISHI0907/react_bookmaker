@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Play, Search } from "lucide-react";
+import { Download, ExternalLink, Play, Search } from "lucide-react";
+import { Link } from "react-router-dom";
 import {
   ConsoleButton,
   ConsoleCheck,
@@ -503,6 +504,47 @@ export default function IngestedDataReferenceAdminPage() {
     return all;
   };
 
+  // 2026-12-02 追加: 今の検索条件の全件から「未来データなし」の試合を、試合予定データ CSV（処理区分 1）の zip にしてダウンロードする。
+  //  POST /v1/api/admin/csv/upload/future/format → future_yyyyMMddHHmmss.zip（試合予定データCSVアップロード画面でそのままアップロードできる）
+  const [futureCsv, setFutureCsv] = useState<{ loading: boolean; error?: string; done?: string }>({ loading: false });
+  const downloadFutureCsv = async () => {
+    setFutureCsv({ loading: true });
+    try {
+      const allRows = await fetchAllMatchingRows();
+      const rows = allRows
+        .filter((r) => r.futureExists === false && r.data)
+        .map((r) => ({
+          matchId: (r.matchKey ?? "").trim() || extractMidFromUrl(r.data?.gameLink ?? null) || (r.data?.gameId ?? "").trim() || null,
+          dataCategory: r.data?.dataCategory ?? "",
+          homeTeamName: r.data?.homeTeamName ?? "",
+          awayTeamName: r.data?.awayTeamName ?? "",
+          gameLink: r.data?.gameLink ?? "",
+        }));
+      if (rows.length === 0) {
+        setFutureCsv({ loading: false, error: "未来データなしの試合が0件です。" });
+        return;
+      }
+      const res = await fetch("/v1/api/admin/csv/upload/future/format", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rows }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+      const disposition = res.headers.get("content-disposition") ?? "";
+      const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? "future_format.zip";
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+      setFutureCsv({ loading: false, done: `${name}（${new Set(rows.map((x) => x.matchId ?? `${x.homeTeamName}|${x.awayTeamName}`)).size} 試合）` });
+    } catch (e) {
+      setFutureCsv({ loading: false, error: (e as Error).message });
+    }
+  };
+
   // 現在の検索条件に合致する全件(ページ横断)を対象にB008を一括起動する。
   // 1回のリクエストが大きくなりすぎないよう、BULK_CHUNK_SIZE件ずつに分割して順番に実行する。
   const runB008AllMatching = async (kind: FetchKind) => {
@@ -649,7 +691,26 @@ export default function IngestedDataReferenceAdminPage() {
             </span>
           );
         })}
+        <ConsoleButton onClick={() => void downloadFutureCsv()} disabled={busy || total === 0} loading={futureCsv.loading} title="今の検索条件の全件から「未来データなし」の試合を、試合予定データ CSV（登録）にしてダウンロード">
+          {!futureCsv.loading && <Download className="h-3 w-3" />}
+          試合予定CSV（未来データなし）
+        </ConsoleButton>
       </ConsoleToolbar>
+
+      {futureCsv.error && (
+        <ConsoleNotice tone="ng" title="試合予定CSVを作れませんでした" onClose={() => setFutureCsv({ loading: false })}>
+          {futureCsv.error}
+        </ConsoleNotice>
+      )}
+      {futureCsv.done && (
+        <ConsoleNotice tone="ok" title={`${futureCsv.done} をダウンロードしました`} onClose={() => setFutureCsv({ loading: false })}>
+          中の CSV で「試合国及びカテゴリ」にラウンド（例: 「 - ラウンド 11」）を足し、「試合予定時間」を確かめてから（リアルタイムの最初の記録時刻を 15 分単位にした目安。空欄は要入力）、名前を変えずに zip にし直して
+          <Link to="/admin/csv-upload/future" className="mx-1 font-bold text-indigo-600 hover:underline">
+            試合予定データCSVアップロード
+          </Link>
+          でアップロードしてください。
+        </ConsoleNotice>
+      )}
 
       {execError && (
         <ConsoleNotice tone="ng" title={`${FETCH_KIND_LABEL[execKind]}取得の起動に失敗しました`} onClose={() => setExecError(null)}>
