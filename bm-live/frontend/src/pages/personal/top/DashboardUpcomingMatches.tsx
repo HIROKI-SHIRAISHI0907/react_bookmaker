@@ -1,4 +1,5 @@
-// これからの試合（全試合画面）  /upcoming?league=国 / リーグ&hours=36|72|168&fav=1
+// これからの試合（全試合画面）  /upcoming?league=国 / リーグ&hours=today|36|72|168&fav=1
+//  hours=today: 今日（端末の日付）キックオフの試合だけ（36 時間分を取って画面側で絞る。2026-12-02）
 //  GET /v1/api/upcoming-matches
 //  期間・リーグ・チーム名・お気に入りだけ で絞り込み。チーム名 → チームの過去の結果（/team-results）
 //  カード → 試合の詳細（/upcoming-detail: 過去の対戦成績・会場・順位表・ゴール数などの統計）
@@ -16,7 +17,17 @@ import { GoalsBadge, RankBadge, TeamGrades, WdlBar, formatKickoff } from "./part
 import { TeamLink } from "../teams/TeamForm";
 import { upcomingDetailUrl } from "../upcoming/UpcomingDetail";
 
+/** 今日だけ（hours=today） */
+export const TODAY_PERIOD = "today";
+
+const isToday = (iso: string | null | undefined) => {
+  if (!iso) return false;
+  const d = new Date(iso);
+  return !Number.isNaN(d.getTime()) && d.toDateString() === new Date().toDateString();
+};
+
 const PERIODS = [
+  { hours: 0, label: "今日" },
   { hours: 36, label: "今日・明日" },
   { hours: 72, label: "3日間" },
   { hours: 168, label: "7日間" },
@@ -27,7 +38,8 @@ export default function UpcomingMatches() {
   const loggedIn = isAuthenticated();
   const [params, setParams] = useSearchParams();
   const league = params.get("league") ?? "";
-  const hours = Number(params.get("hours")) || 36;
+  const todayOnly = params.get("hours") === TODAY_PERIOD;
+  const hours = todayOnly ? 36 : Number(params.get("hours")) || 36;
   const favOnly = loggedIn && params.get("fav") === "1";
   const [keyword, setKeyword] = useState("");
 
@@ -54,8 +66,19 @@ export default function UpcomingMatches() {
   });
   const favoriteTeams = useMemo(() => new Set((favorites.data?.items ?? []).map((f) => f.teamName)), [favorites.data]);
 
-  const leagues: DashboardUpcomingLeague[] = useMemo(() => {
+  // 「今日」のときは今日キックオフの試合だけにしてから、リーグ・チーム名・お気に入りで絞る
+  const baseLeagues: DashboardUpcomingLeague[] = useMemo(() => {
     const src = all.data?.leagues ?? [];
+    if (!todayOnly) return src;
+    return src
+      .map((l) => ({ ...l, matches: l.matches.filter((m) => isToday(m.kickoff)) }))
+      .map((l) => ({ ...l, totalCount: l.matches.length }))
+      .filter((l) => l.matches.length > 0);
+  }, [all.data, todayOnly]);
+  const baseTotal = todayOnly ? baseLeagues.reduce((n, l) => n + l.matches.length, 0) : all.data?.totalCount ?? 0;
+
+  const leagues: DashboardUpcomingLeague[] = useMemo(() => {
+    const src = baseLeagues;
     const kw = keyword.trim().toLowerCase();
     return src
       .filter((l) => !league || l.leagueLabel === league)
@@ -66,7 +89,7 @@ export default function UpcomingMatches() {
         ),
       }))
       .filter((l) => l.matches.length > 0);
-  }, [all.data, league, keyword, favOnly, favoriteTeams]);
+  }, [baseLeagues, league, keyword, favOnly, favoriteTeams]);
 
   const shown = leagues.reduce((n, l) => n + l.matches.length, 0);
 
@@ -85,8 +108,8 @@ export default function UpcomingMatches() {
               <button
                 key={p.hours}
                 type="button"
-                onClick={() => setParam("hours", p.hours === 36 ? null : String(p.hours))}
-                className={`rounded-full px-3 py-1 text-xs font-bold ${hours === p.hours ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setParam("hours", p.hours === 36 ? null : p.hours === 0 ? TODAY_PERIOD : String(p.hours))}
+                className={`rounded-full px-3 py-1 text-xs font-bold ${(p.hours === 0 ? todayOnly : !todayOnly && hours === p.hours) ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground"}`}
               >
                 {p.label}
               </button>
@@ -111,8 +134,8 @@ export default function UpcomingMatches() {
 
         {/* リーグで絞る */}
         <div className="flex gap-1.5 overflow-x-auto pb-1">
-          <LeagueChip active={!league} onClick={() => setParam("league", null)} label="すべて" count={all.data?.totalCount ?? 0} />
-          {(all.data?.leagues ?? []).map((l) => (
+          <LeagueChip active={!league} onClick={() => setParam("league", null)} label="すべて" count={baseTotal} />
+          {baseLeagues.map((l) => (
             <LeagueChip key={l.leagueLabel} active={league === l.leagueLabel} onClick={() => setParam("league", l.leagueLabel)} label={l.leagueLabel} count={l.totalCount} />
           ))}
         </div>

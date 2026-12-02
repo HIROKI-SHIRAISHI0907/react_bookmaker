@@ -107,7 +107,7 @@ export default function DashboardLiveBoard({ leagues, count, favoriteTeams, logg
   const chip = (active: boolean) => `rounded-full px-3 py-1 text-xs transition ${active ? "bg-foreground font-semibold text-background" : "bg-muted hover:bg-muted/70"}`;
 
   return (
-    <section className="rounded-2xl border bg-card p-4">
+    <section id="section-live" className="scroll-mt-4 rounded-2xl border bg-card p-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-bold">
           <LiveDot />

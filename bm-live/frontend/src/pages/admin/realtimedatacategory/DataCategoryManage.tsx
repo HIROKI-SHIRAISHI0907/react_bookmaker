@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, RefreshCw, Search, Upload } from "lucide-react";
+import { Download, Replace, RefreshCw, Search, Upload } from "lucide-react";
+import LeagueRenameModal from "./LeagueRenameModal";
 import { getAccessToken, getTokenType } from "../../../utils/auth";
 import {
   ConsoleButton,
@@ -465,6 +466,7 @@ function groupByMatch(rows: RealTimeDataDTO[]): MatchGroup[] {
  * Page
  * ========================= */
 export default function RealTimeDataAdminPage() {
+  const [renameOpen, setRenameOpen] = useState(false);
   const [homeInput, setHomeInput] = useState("");
   const [awayInput, setAwayInput] = useState("");
   /** ホーム・アウェーのどちらかに含むチーム名（2026-11-18 追加） */
@@ -939,6 +941,7 @@ export default function RealTimeDataAdminPage() {
 
   return (
     <div>
+      <LeagueRenameModal open={renameOpen} onClose={() => setRenameOpen(false)} onDone={() => void doFetch()} />
       <ConsoleToolbar title="データカテゴリ統一管理" info="home / away の組み合わせ単位で dataCategory を確認・上書き">
         <ConsoleButton onClick={() => void handleDownloadFormat()} loading={formatState.loading} disabled={loading || formatRows.length === 0}>
           {!formatState.loading && <Download className="h-3.5 w-3.5" />}
@@ -951,6 +954,10 @@ export default function RealTimeDataAdminPage() {
           <Upload className="h-3.5 w-3.5" />
           一括アップロード画面へ
         </Link>
+        <ConsoleButton onClick={() => setRenameOpen(true)} title="リーグ名が途中で変わったときに、リーグ名だけを今の名前にそろえる（ラウンドは残る）">
+          <Replace className="h-3.5 w-3.5" />
+          リーグ名の置き換え
+        </ConsoleButton>
         <ConsoleButton variant="primary" onClick={() => void doFetch()} loading={loading}>
           {!loading && <RefreshCw className="h-3.5 w-3.5" />}
           再読み込み

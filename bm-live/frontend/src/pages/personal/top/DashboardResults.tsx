@@ -24,7 +24,7 @@ export default function DashboardResults({ leagues, count, detailCount, loading,
   const rest = leagues.length - shown.length;
 
   return (
-    <section className="rounded-2xl border bg-card p-4" data-testid="section-results">
+    <section id="section-results" className="scroll-mt-4 rounded-2xl border bg-card p-4" data-testid="section-results">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-bold">本日の試合結果</h2>
         {count > 0 && (
