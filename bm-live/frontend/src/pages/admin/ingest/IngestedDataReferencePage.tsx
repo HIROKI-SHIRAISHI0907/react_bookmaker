@@ -18,6 +18,7 @@ import {
   StatusBadge,
   fmtNum,
 } from "../../../api/commonAdminDesign";
+import type { BadgeTone } from "../../../api/commonAdminDesign";
 
 /** =========================
  * Types
@@ -67,7 +68,66 @@ type IngestedRowDTO = {
   detailUnavailableTables?: string[] | null;
   /** 取れていないデータがあるが、取り直しの期間（試合から 7 日）を過ぎた = 取得終了（2026-11-22 追加） */
   detailRetryExpired?: boolean | null;
+  /** 終了済データ取得の依頼状況（依頼していない試合は null。2026-12-03 追加） */
+  finishedFetch?: FetchStatusDTO | null;
+  /** 統計詳細データ取得の依頼状況（依頼していない試合は null。2026-12-03 追加） */
+  detailFetch?: FetchStatusDTO | null;
 };
+
+/** 取得依頼の状況（2026-12-03 追加） */
+type FetchStatusDTO = {
+  /** QUEUED 依頼中 / RUNNING 取得中 / DONE 取得済 / NG 取れず */
+  status?: "QUEUED" | "RUNNING" | "DONE" | "NG" | null;
+  requestTime?: string | null;
+  pickupTime?: string | null;
+  doneTime?: string | null;
+  jsonKey?: string | null;
+};
+
+const FETCH_STATUS_VIEW: Record<string, { label: string; tone: BadgeTone; note: string }> = {
+  QUEUED: { label: "依頼中", tone: "neutral", note: "取得の JSON に入りました（スクレイパーが読むのを待っています）" },
+  RUNNING: { label: "取得中", tone: "info", note: "JSON が読まれました（データが入るのを待っています）" },
+  DONE: { label: "取得済", tone: "ok", note: "データが入りました" },
+  NG: { label: "取れず", tone: "ng", note: "JSON が読まれてから 24 時間たってもデータが入りません（もう一度取得できます）" },
+};
+
+/** 取得状況の説明（バッジの title） */
+function fetchStatusTitle(kindLabel: string, f: FetchStatusDTO) {
+  const v = FETCH_STATUS_VIEW[f.status ?? ""];
+  return [
+    `${kindLabel}: ${v ? `${v.label} … ${v.note}` : f.status ?? "-"}`,
+    f.requestTime ? `依頼 ${f.requestTime}` : "",
+    f.pickupTime ? `読まれた ${f.pickupTime}` : "",
+    f.doneTime ? `${f.status === "NG" ? "取れず" : "取得済"} ${f.doneTime}` : "",
+    f.jsonKey ? `JSON ${f.jsonKey}` : f.status === "QUEUED" ? "JSON 既に処理待ちの JSON にありました" : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** 取得状況のバッジ 1 つ（依頼していなければ出さない） */
+function FetchStatusBadge({ kindLabel, f }: { kindLabel: string; f?: FetchStatusDTO | null }) {
+  if (!f?.status) return null;
+  const v = FETCH_STATUS_VIEW[f.status] ?? { label: f.status, tone: "neutral" as BadgeTone, note: "" };
+  return (
+    <span title={fetchStatusTitle(kindLabel, f)} className="whitespace-nowrap">
+      <StatusBadge tone={v.tone}>
+        {kindLabel ? `${kindLabel} ${v.label}` : v.label}
+      </StatusBadge>
+    </span>
+  );
+}
+
+/** 取得状況の列（終了済・統計詳細。どちらも依頼していなければ「-」） */
+function FetchStatusCell({ row }: { row: IngestedRowDTO }) {
+  if (!row.finishedFetch?.status && !row.detailFetch?.status) return <span className="text-gray-300">-</span>;
+  return (
+    <div className="flex flex-col items-start gap-0.5">
+      <FetchStatusBadge kindLabel="終了済" f={row.finishedFetch} />
+      <FetchStatusBadge kindLabel="統計詳細" f={row.detailFetch} />
+    </div>
+  );
+}
 
 /**
  * 統計詳細データの「n/m」バッジ。m = その試合で取れるはずの数（2026-11-22 変更: リーグで提供されていないデータ・
@@ -601,15 +661,6 @@ export default function IngestedDataReferenceAdminPage() {
 
   const columns: ConsoleColumn<IngestedRowDTO>[] = [
     {
-      key: "table",
-      header: "種別",
-      cell: (r) => (
-        <StatusBadge tone={r.table === "DATA" ? "info" : "ok"} dot={false}>
-          {r.table}
-        </StatusBadge>
-      ),
-    },
-    {
       key: "match",
       header: "試合",
       wrap: true,
@@ -646,6 +697,12 @@ export default function IngestedDataReferenceAdminPage() {
       key: "detail",
       header: "統計詳細データ",
       cell: (r) => <DetailCountBadge row={r} />,
+    },
+    {
+      // 2026-12-03: 終了済データ・統計詳細データの取得依頼の状況（依頼中 → 取得中 → 取得済 / 取れず）
+      key: "fetchStatus",
+      header: "取得状況",
+      cell: (r) => <FetchStatusCell row={r} />,
     },
     {
       key: "same",
@@ -820,9 +877,6 @@ export default function IngestedDataReferenceAdminPage() {
         {detailRow && (
           <>
             <div className="mb-2 flex flex-wrap gap-1.5">
-              <StatusBadge tone={detailRow.table === "DATA" ? "info" : "ok"} dot={false}>
-                {detailRow.table}
-              </StatusBadge>
               {detailRow.futureExists ? <StatusBadge tone="ok">未来データあり</StatusBadge> : <StatusBadge tone="ng">未来データなし</StatusBadge>}
               {detailRow.hasFinishedData ? <StatusBadge tone="info">終了済データあり</StatusBadge> : <StatusBadge tone="warn">終了済データなし</StatusBadge>}
               <DetailCountBadge row={detailRow} long />
@@ -836,11 +890,37 @@ export default function IngestedDataReferenceAdminPage() {
               </p>
             )}
 
+            {(detailRow.finishedFetch?.status || detailRow.detailFetch?.status) && (
+              <>
+                <h3 className="mb-1 mt-3 text-xs font-bold text-gray-500">取得状況</h3>
+                {(
+                  [
+                    ["終了済データ", detailRow.finishedFetch],
+                    ["統計詳細データ", detailRow.detailFetch],
+                  ] as Array<[string, FetchStatusDTO | null | undefined]>
+                )
+                  .filter(([, f]) => Boolean(f?.status))
+                  .map(([label, f]) => (
+                    <DetailRow key={label} label={label}>
+                      <div className="flex flex-col gap-0.5">
+                        <span>
+                          <FetchStatusBadge kindLabel="" f={f} />
+                          <span className="ml-1 text-[11px] text-gray-500">{FETCH_STATUS_VIEW[f!.status ?? ""]?.note}</span>
+                        </span>
+                        <span className="font-mono text-[11px] text-gray-500">
+                          依頼 {f!.requestTime ?? "-"} / 読まれた {f!.pickupTime ?? "-"} / {f!.status === "NG" ? "取れず" : "取得済"} {f!.doneTime ?? "-"}
+                        </span>
+                        {f!.jsonKey && <span className="break-all font-mono text-[11px] text-gray-400">{f!.jsonKey}</span>}
+                      </div>
+                    </DetailRow>
+                  ))}
+              </>
+            )}
+
             <h3 className="mb-1 mt-3 text-xs font-bold text-gray-500">共通情報</h3>
             <DetailRow label="seq">
               <span className="font-mono">{detailRow.seq}</span>
             </DetailRow>
-            <DetailRow label="table">{detailRow.table}</DetailRow>
             <DetailRow label="matchKey">
               <span className="font-mono">{detailRow.matchKey ?? "-"}</span>
             </DetailRow>
