@@ -161,10 +161,20 @@ async function fetchWithAuth(input: string, init?: RequestInit): Promise<Respons
   return res;
 }
 
+/**
+ * ヘッダーの「リーグ」メニューの一覧（国ごと）。
+ * 2026-12-04: ログイン不要にした（誰でも同じ内容。以前はトークンが無いと「ログインが必要」になり、
+ * 「ログインせずにトップへ」でもログイン画面に戻されていた）。
+ */
 export async function fetchLeaguesGrouped(): Promise<LeagueGrouped[]> {
-  const res = await fetchWithAuth("/v1/api/leagues/grouped", {
+  const res = await fetch("/v1/api/leagues/grouped", {
     method: "GET",
+    headers: { Accept: "application/json" },
   });
+
+  if (!res.ok) {
+    throw new ApiHttpError(res.status, await readApiErrorMessage(res, `HTTP ${res.status}`));
+  }
 
   const json = await res.json();
   return Array.isArray(json) ? json : [];

@@ -27,4 +27,6 @@ fi
 cat "db/dumps/${STAMP}/manifest.txt" 2>/dev/null || true
 
 docker compose up -d db
-docker compose run --rm dbrestore "/dumps/${STAMP}"
+PGU="$(docker compose exec -T db printenv POSTGRES_USER || echo postgres)"
+PGPW="$(docker compose exec -T db printenv POSTGRES_PASSWORD)"
+docker compose run --rm -e PGUSER="$PGU" -e PGPASSWORD="$PGPW" dbrestore "/dumps/${STAMP}"
