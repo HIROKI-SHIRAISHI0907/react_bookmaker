@@ -70,7 +70,7 @@ export default function UpcomingDetail() {
           <>
             <MatchHeader country={country} league={league} home={home} away={away} kickoff={kickoff} round={round} match={match} d={d} />
             <CupFatigueBox country={country} league={league} home={home} away={away} at={kickoff ?? match?.kickoff ?? null} />
-            <TeamBadgesBox country={country} league={league} home={home} away={away} round={round} />
+            <TeamBadgesBox country={country} league={league} home={home} away={away} round={round} at={kickoff ?? match?.kickoff ?? null} />
             {q.isLoading ? (
               <Skeleton className="h-64 w-full rounded-2xl" />
             ) : q.error ? (

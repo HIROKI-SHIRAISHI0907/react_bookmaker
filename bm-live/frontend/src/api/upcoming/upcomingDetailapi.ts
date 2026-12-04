@@ -29,9 +29,10 @@ export async function fetchUpcomingDetail(p: { country: string; league: string; 
 }
 
 /** GET /v1/api/upcoming-detail/badges?country=&league=&home=&away=&round=（チームのアイコン。2026-11-27 追加） */
-export async function fetchUpcomingBadges(p: { country: string; league: string; home: string; away: string; round?: string | null }): Promise<UpcomingBadgeResponse> {
+export async function fetchUpcomingBadges(p: { country: string; league: string; home: string; away: string; round?: string | null; at?: string | null }): Promise<UpcomingBadgeResponse> {
   const q = new URLSearchParams({ country: p.country, league: p.league, home: p.home, away: p.away });
   if (p.round) q.set("round", p.round);
+  if (p.at) q.set("at", p.at); // 開始日時（日程のアイコン用。2026-12-04 追加）
   const res = await fetch(`/v1/api/upcoming-detail/badges?${q.toString()}`, {
     cache: "no-store",
     headers: { Accept: "application/json", ...authHeader() },

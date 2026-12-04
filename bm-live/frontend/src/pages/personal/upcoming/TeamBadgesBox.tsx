@@ -14,7 +14,7 @@ const TONE_CLASS: Record<BadgeTone, string> = {
 };
 
 /** 表示の順（分類） */
-const CATEGORY_ORDER = ["順位", "流れ", "前節", "今季", "リーグ順位", "スタイル"];
+const CATEGORY_ORDER = ["順位", "日程", "流れ", "前節", "対戦", "今季", "リーグ順位", "スタイル"];
 
 function ToneIcon({ b }: { b: TeamBadge }) {
   if (b.code === "DERBY" || b.code.endsWith("_CLASH")) return <Swords className="h-3 w-3 shrink-0" />;
@@ -50,10 +50,25 @@ function BadgeList({ team, badges }: { team: string; badges: TeamBadge[] }) {
   );
 }
 
-export default function TeamBadgesBox({ country, league, home, away, round }: { country: string; league: string; home: string; away: string; round: string | null }) {
+export default function TeamBadgesBox({
+  country,
+  league,
+  home,
+  away,
+  round,
+  at,
+}: {
+  country: string;
+  league: string;
+  home: string;
+  away: string;
+  round: string | null;
+  /** 開始日時（過密日程・カップ戦直後のアイコン用。2026-12-04 追加） */
+  at?: string | null;
+}) {
   const q = useQuery({
-    queryKey: ["upcoming-badges", country, league, home, away, round],
-    queryFn: () => fetchUpcomingBadges({ country, league, home, away, round }),
+    queryKey: ["upcoming-badges", country, league, home, away, round, at ?? null],
+    queryFn: () => fetchUpcomingBadges({ country, league, home, away, round, at }),
     enabled: !!home && !!away && !!country && !!league,
     staleTime: 300_000,
   });
