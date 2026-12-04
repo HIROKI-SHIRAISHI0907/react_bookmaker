@@ -147,6 +147,18 @@ function matchesLeague(g: MatchGroup, league: string): boolean {
 }
 
 /**
+ * プレーオフなど、ラウンドの無い段階のカテゴリか（2026-12-04 追加。対象外なので一覧に出さない）。
+ * リーグの後ろに「 - 」があって「ラウンド」が無いもの（例: 「ブラジル: セリエ B - 昇格プレーオフ - 決勝」）。
+ * 「国: リーグ」だけ（ラウンドがまだ付いていない）は直す対象なので出す。
+ */
+function isStageOnlyCategory(v?: string | null): boolean {
+  const t = (v ?? "").replace("：", ":").trim();
+  const i = t.indexOf(":");
+  const rest = i >= 0 ? t.slice(i + 1) : t;
+  return rest.includes(" - ") && !rest.includes("ラウンド");
+}
+
+/**
  * 国で絞る（2026-12-04 追加）。いまのカテゴリ（または整形後のカテゴリ・マスタの国リーグ候補）のどれかが
  * 「国:」で始まる組み合わせを出す。空なら絞らない。全角のコロン・前後の空白は区別しない。
  */
@@ -604,7 +616,11 @@ export default function RealTimeDataAdminPage() {
   const groups = useMemo(
     () =>
       groupByMatch(rows)
-        .map((g) => (showOutOfSeason ? g : { ...g, categories: g.categories.filter((c) => c.seasonCheck !== "期間外") }))
+        .map((g) => ({
+          ...g,
+          // プレーオフなどラウンドの無い段階は対象外（2026-12-04）。期間外は「前のシーズンも表示」のときだけ
+          categories: g.categories.filter((c) => !isStageOnlyCategory(c.dataCategory) && (showOutOfSeason || c.seasonCheck !== "期間外")),
+        }))
         .filter((g) => g.categories.length > 0)
         .filter((g) => matchesCountry(g, countryFilter) && matchesLeague(g, leagueFilter)),
     [rows, countryFilter, leagueFilter, showOutOfSeason],

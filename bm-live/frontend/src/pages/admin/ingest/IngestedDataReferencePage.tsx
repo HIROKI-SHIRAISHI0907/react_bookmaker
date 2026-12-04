@@ -657,6 +657,34 @@ export default function IngestedDataReferenceAdminPage() {
     }
   };
 
+  // 2026-12-04 追加: ラウンドが欠けているチームの一覧 CSV（未来データもリアルタイムデータも無い試合は一覧に出ないため）。
+  //  GET /v1/api/admin/ingested/missing-rounds?country=&league=（国・リーグが空ならスクレイピング対象の全リーグ）
+  const [missingLeague, setMissingLeague] = useState("");
+  const [missingCsv, setMissingCsv] = useState<{ loading: boolean; error?: string; done?: string }>({ loading: false });
+  const downloadMissingRounds = async () => {
+    setMissingCsv({ loading: true });
+    try {
+      const params = new URLSearchParams();
+      if (countryInput.trim()) params.set("country", countryInput.trim());
+      if (missingLeague.trim()) params.set("league", missingLeague.trim());
+      const res = await fetch(`/v1/api/admin/ingested/missing-rounds?${params.toString()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+      const disposition = res.headers.get("content-disposition") ?? "";
+      const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? "missing_rounds.csv";
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+      const scope = countryInput.trim() ? `${countryInput.trim()}${missingLeague.trim() ? `: ${missingLeague.trim()}` : "（全リーグ）"}` : "スクレイピング対象の全リーグ";
+      setMissingCsv({ loading: false, done: `${name}（${scope}）` });
+    } catch (e) {
+      setMissingCsv({ loading: false, error: (e as Error).message });
+    }
+  };
+
   const closeDetail = useCallback(() => setDetailRow(null), []);
 
   const columns: ConsoleColumn<IngestedRowDTO>[] = [
@@ -753,6 +781,31 @@ export default function IngestedDataReferenceAdminPage() {
           試合予定CSV（未来データなし）
         </ConsoleButton>
       </ConsoleToolbar>
+
+      <ConsolePanel
+        title="ラウンドが欠けているチーム"
+        info="未来データもリアルタイムデータも無い試合は一覧に出ないので、チームごとに無いラウンドを CSV で出します。国は検索条件の国（空ならスクレイピング対象の全リーグ）、リーグを空にするとその国の全リーグ"
+      >
+        <div className="flex flex-wrap items-end gap-2">
+          <ConsoleField label="リーグ（空なら全リーグ）">
+            <ConsoleInput value={missingLeague} onChange={(e) => setMissingLeague(e.target.value)} placeholder="例）セリエ B" className="w-48" />
+          </ConsoleField>
+          <ConsoleButton onClick={() => void downloadMissingRounds()} loading={missingCsv.loading} disabled={missingCsv.loading}>
+            {!missingCsv.loading && <Download className="h-3 w-3" />}
+            ラウンド欠け一覧CSV（{countryInput.trim() ? `${countryInput.trim()}${missingLeague.trim() ? `: ${missingLeague.trim()}` : " 全リーグ"}` : "対象の全リーグ"}）
+          </ConsoleButton>
+        </div>
+      </ConsolePanel>
+      {missingCsv.error && (
+        <ConsoleNotice tone="ng" title="ラウンド欠け一覧を作れませんでした" onClose={() => setMissingCsv({ loading: false })}>
+          {missingCsv.error}
+        </ConsoleNotice>
+      )}
+      {missingCsv.done && (
+        <ConsoleNotice tone="ok" title={`${missingCsv.done} をダウンロードしました`} onClose={() => setMissingCsv({ loading: false })}>
+          チームごとに、1 〜 そのリーグで出てきた最後のラウンドのうち、未来データにもリアルタイムデータにも無いラウンドを出しています（そのシーズンの試合だけ）。
+        </ConsoleNotice>
+      )}
 
       {futureCsv.error && (
         <ConsoleNotice tone="ng" title="試合予定CSVを作れませんでした" onClose={() => setFutureCsv({ loading: false })}>
