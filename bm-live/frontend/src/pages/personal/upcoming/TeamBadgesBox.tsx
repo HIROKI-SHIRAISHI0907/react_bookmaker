@@ -14,7 +14,7 @@ const TONE_CLASS: Record<BadgeTone, string> = {
 };
 
 /** 表示の順（分類） */
-const CATEGORY_ORDER = ["順位", "日程", "流れ", "前節", "対戦", "今季", "リーグ順位", "スタイル"];
+const CATEGORY_ORDER = ["順位", "メンバー", "日程", "流れ", "前節", "対戦", "今季", "リーグ順位", "スタイル"];
 
 function ToneIcon({ b }: { b: TeamBadge }) {
   if (b.code === "DERBY" || b.code.endsWith("_CLASH")) return <Swords className="h-3 w-3 shrink-0" />;

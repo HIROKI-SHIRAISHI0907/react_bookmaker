@@ -1,6 +1,6 @@
 // これからの試合の詳細の API
 import { getAccessToken, getTokenType } from "../../utils/auth";
-import type { UpcomingBadgeResponse, UpcomingDetailResponse } from "./upcomingDetailtypes";
+import type { PreMatchLineupResponse, UpcomingBadgeResponse, UpcomingDetailResponse } from "./upcomingDetailtypes";
 
 function authHeader(): Record<string, string> {
   const token = getAccessToken();
@@ -40,4 +40,17 @@ export async function fetchUpcomingBadges(p: { country: string; league: string; 
   const ct = res.headers.get("content-type") ?? "";
   if (!res.ok || !ct.includes("application/json")) throw new Error(`HTTP ${res.status} ${res.statusText}`);
   return res.json() as Promise<UpcomingBadgeResponse>;
+}
+
+/** GET /v1/api/upcoming-detail/lineup?country=&league=&home=&away=&at=（試合直前のスタメン・控え・欠場者。2026-12-04 追加） */
+export async function fetchPreMatchLineup(p: { country: string; league: string; home: string; away: string; at?: string | null }): Promise<PreMatchLineupResponse> {
+  const q = new URLSearchParams({ country: p.country, league: p.league, home: p.home, away: p.away });
+  if (p.at) q.set("at", p.at);
+  const res = await fetch(`/v1/api/upcoming-detail/lineup?${q.toString()}`, {
+    cache: "no-store",
+    headers: { Accept: "application/json", ...authHeader() },
+  });
+  const ct = res.headers.get("content-type") ?? "";
+  if (!res.ok || !ct.includes("application/json")) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+  return res.json() as Promise<PreMatchLineupResponse>;
 }

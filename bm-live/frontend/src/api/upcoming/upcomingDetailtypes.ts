@@ -158,3 +158,53 @@ export type UpcomingBadgeResponse = {
   /** 出さなかった理由など */
   notes: string[];
 };
+
+// ===== 試合直前のスタメン・控え・欠場者（GET /v1/api/upcoming-detail/lineup。2026-12-04 追加） =====
+export type LineupStatus = "CONFIRMED" | "PREDICTED" | "NONE";
+
+export type LineupPlayer = {
+  number: string | null;
+  name: string;
+  nationality: string | null;
+  gk: boolean;
+  captain: boolean;
+  row: number | null;
+  col: number | null;
+  /** 最近の試合のスタメン回数・得点（B016 で取れた試合から） */
+  recentStarts: number;
+  recentGoals: number;
+  /** エース復帰 */
+  aceReturn: boolean;
+};
+
+export type LineupMissing = {
+  name: string;
+  nationality: string | null;
+  reason: string | null;
+  /** INJURY（負傷）/ SUSPENSION（出場停止）/ DOUBTFUL（出場が微妙）/ OTHER */
+  type: "INJURY" | "SUSPENSION" | "DOUBTFUL" | "OTHER";
+  keyPlayer: boolean;
+  recentStarts: number;
+  recentGoals: number;
+};
+
+export type TeamLineup = {
+  team: string;
+  formation: string | null;
+  coach: string | null;
+  starters: LineupPlayer[];
+  bench: LineupPlayer[];
+  missing: LineupMissing[];
+  badges: TeamBadge[];
+  historyMatches: number;
+};
+
+export type PreMatchLineupResponse = {
+  found: boolean;
+  mid: string | null;
+  status: LineupStatus | null;
+  fetchedAt: string | null;
+  home: TeamLineup;
+  away: TeamLineup;
+  notes: string[];
+};
