@@ -125,6 +125,44 @@ type MatchGroup = {
  * Utils
  * ========================= */
 
+/** カテゴリのリーグ部分（「国: リーグ - ラウンド N」→「リーグ」。国が無ければ「リーグ - …」の前） */
+function leaguePartOf(v?: string | null): string {
+  const t = (v ?? "").replace("：", ":").trim();
+  const i = t.indexOf(":");
+  const rest = (i >= 0 ? t.slice(i + 1) : t).trim();
+  const dash = rest.indexOf(" - ");
+  return (dash >= 0 ? rest.slice(0, dash) : rest).trim();
+}
+
+/**
+ * リーグで絞る（2026-12-04 追加）。いまのカテゴリ・整形後のカテゴリ・マスタの国リーグ候補のどれかのリーグ部分に、
+ * 入力した文字が含まれる組み合わせを出す（例: 「セリエ A」で「セリエ A」「セリエ A ベターノ」の両方）。空なら絞らない。
+ */
+function matchesLeague(g: MatchGroup, league: string): boolean {
+  const l = league.trim();
+  if (!l) return true;
+  const hit = (v?: string | null) => Boolean(v) && leaguePartOf(v).includes(l);
+  return g.categories.some((x) => hit(x.dataCategory) || hit(x.formattedDataCategory)) || g.leagueCandidates.some((x) => hit(x));
+}
+
+/**
+ * 国で絞る（2026-12-04 追加）。いまのカテゴリ（または整形後のカテゴリ・マスタの国リーグ候補）のどれかが
+ * 「国:」で始まる組み合わせを出す。空なら絞らない。全角のコロン・前後の空白は区別しない。
+ */
+function matchesCountry(g: MatchGroup, country: string): boolean {
+  const c = country.trim();
+  if (!c) return true;
+  const startsWithCountry = (v?: string | null) => {
+    const t = (v ?? "").replace("：", ":").trim();
+    const i = t.indexOf(":");
+    return i > 0 && t.slice(0, i).trim() === c;
+  };
+  return (
+    g.categories.some((x) => startsWithCountry(x.dataCategory) || startsWithCountry(x.formattedDataCategory)) ||
+    g.leagueCandidates.some((x) => startsWithCountry(x))
+  );
+}
+
 /** レスポンスが JSON かどうかを Content-Type で確認してからパースする。
  * SPA フォールバック等で HTML が返ってきた場合に
  * "Unexpected token '<'" という分かりにくいエラーではなく、
@@ -471,6 +509,12 @@ export default function RealTimeDataAdminPage() {
   const [awayInput, setAwayInput] = useState("");
   /** ホーム・アウェーのどちらかに含むチーム名（2026-11-18 追加） */
   const [teamInput, setTeamInput] = useState("");
+  /** 国（2026-12-04 追加。画面の中で絞る） */
+  const [countryInput, setCountryInput] = useState("");
+  const [countryFilter, setCountryFilter] = useState("");
+  /** リーグ（2026-12-04 追加。画面の中で絞る。部分一致） */
+  const [leagueInput, setLeagueInput] = useState("");
+  const [leagueFilter, setLeagueFilter] = useState("");
 
   const [homeFilter, setHomeFilter] = useState("");
   const [awayFilter, setAwayFilter] = useState("");
@@ -551,7 +595,11 @@ export default function RealTimeDataAdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiUrl, searchVersion]);
 
-  const groups = useMemo(() => groupByMatch(rows), [rows]);
+  // 2026-12-04: 国でも絞る（件数・タブ・一括アップロード用フォーマットも、絞った後の組み合わせで数える）
+  const groups = useMemo(
+    () => groupByMatch(rows).filter((g) => matchesCountry(g, countryFilter) && matchesLeague(g, leagueFilter)),
+    [rows, countryFilter, leagueFilter],
+  );
 
   const stats = useMemo(() => {
     const formatMixedCount = groups.filter((g) => g.categoryFormatIcon === "混在").length;
@@ -614,6 +662,10 @@ export default function RealTimeDataAdminPage() {
   };
 
   const handleSearch = () => {
+    setCountryFilter(countryInput);
+    setLeagueFilter(leagueInput);
+    setPage(1);
+    setSelectedKeys(new Set());
     setHomeFilter(homeInput);
     setAwayFilter(awayInput);
     setTeamFilter(teamInput);
@@ -621,6 +673,10 @@ export default function RealTimeDataAdminPage() {
   };
 
   const handleClearFilter = () => {
+    setCountryInput("");
+    setCountryFilter("");
+    setLeagueInput("");
+    setLeagueFilter("");
     setHomeInput("");
     setAwayInput("");
     setHomeFilter("");
@@ -981,7 +1037,7 @@ export default function RealTimeDataAdminPage() {
         </ConsoleNotice>
       )}
 
-      <ConsolePanel title="検索条件" info="チーム名は一部だけでも検索できます（例: 高知）。「チーム名」はホーム・アウェーのどちらの試合も出します。未入力で検索すると全件表示に戻ります">
+      <ConsolePanel title="検索条件" info="国はカテゴリの「国:」と完全一致、リーグはリーグ名の一部で絞ります（国・リーグだけでも検索できます）。チーム名は一部だけでも検索できます（例: 高知）。「チーム名」はホーム・アウェーのどちらの試合も出します。未入力で検索すると全件表示に戻ります">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -989,6 +1045,12 @@ export default function RealTimeDataAdminPage() {
           }}
           className="flex flex-wrap items-end gap-2"
         >
+          <ConsoleField label="国">
+            <ConsoleInput value={countryInput} onChange={(e) => setCountryInput(e.target.value)} placeholder="例）ブラジル" className="w-36" />
+          </ConsoleField>
+          <ConsoleField label="リーグ">
+            <ConsoleInput value={leagueInput} onChange={(e) => setLeagueInput(e.target.value)} placeholder="例）セリエ A" className="w-40" />
+          </ConsoleField>
           <ConsoleField label="チーム名（ホーム・アウェー両方）">
             <ConsoleInput value={teamInput} onChange={(e) => setTeamInput(e.target.value)} placeholder="例）高知" className="w-56" />
           </ConsoleField>
@@ -1005,7 +1067,7 @@ export default function RealTimeDataAdminPage() {
           <ConsoleButton onClick={handleClearFilter} disabled={loading}>
             全件表示
           </ConsoleButton>
-          {isFiltered && (
+          {(isFiltered || countryFilter.trim().length > 0 || leagueFilter.trim().length > 0) && (
             <StatusBadge tone="info" dot={false}>
               絞り込み中
             </StatusBadge>
