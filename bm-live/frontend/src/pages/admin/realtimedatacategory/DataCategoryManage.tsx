@@ -5,6 +5,7 @@ import LeagueRenameModal from "./LeagueRenameModal";
 import { getAccessToken, getTokenType } from "../../../utils/auth";
 import {
   ConsoleButton,
+  ConsoleCheck,
   ConsoleColumn,
   ConsoleField,
   ConsoleInput,
@@ -515,6 +516,8 @@ export default function RealTimeDataAdminPage() {
   /** リーグ（2026-12-04 追加。画面の中で絞る。部分一致） */
   const [leagueInput, setLeagueInput] = useState("");
   const [leagueFilter, setLeagueFilter] = useState("");
+  /** シーズン期間外（前のシーズン）のデータも出すか（2026-12-04 追加。既定は出さない） */
+  const [showOutOfSeason, setShowOutOfSeason] = useState(false);
 
   const [homeFilter, setHomeFilter] = useState("");
   const [awayFilter, setAwayFilter] = useState("");
@@ -596,9 +599,15 @@ export default function RealTimeDataAdminPage() {
   }, [apiUrl, searchVersion]);
 
   // 2026-12-04: 国でも絞る（件数・タブ・一括アップロード用フォーマットも、絞った後の組み合わせで数える）
+  // 2026-12-04: シーズン期間外（前のシーズン）のカテゴリは既定で出さない。全部が期間外の組み合わせは一覧から外す
+  //  （シーズンが切り替わってシーズン情報の期間が新しくなると、前のシーズンのデータは期間外になる）
   const groups = useMemo(
-    () => groupByMatch(rows).filter((g) => matchesCountry(g, countryFilter) && matchesLeague(g, leagueFilter)),
-    [rows, countryFilter, leagueFilter],
+    () =>
+      groupByMatch(rows)
+        .map((g) => (showOutOfSeason ? g : { ...g, categories: g.categories.filter((c) => c.seasonCheck !== "期間外") }))
+        .filter((g) => g.categories.length > 0)
+        .filter((g) => matchesCountry(g, countryFilter) && matchesLeague(g, leagueFilter)),
+    [rows, countryFilter, leagueFilter, showOutOfSeason],
   );
 
   const stats = useMemo(() => {
@@ -1067,6 +1076,9 @@ export default function RealTimeDataAdminPage() {
           <ConsoleButton onClick={handleClearFilter} disabled={loading}>
             全件表示
           </ConsoleButton>
+          <ConsoleCheck checked={showOutOfSeason} onChange={(v) => setShowOutOfSeason(v)}>
+            前のシーズン（期間外）も表示
+          </ConsoleCheck>
           {(isFiltered || countryFilter.trim().length > 0 || leagueFilter.trim().length > 0) && (
             <StatusBadge tone="info" dot={false}>
               絞り込み中
