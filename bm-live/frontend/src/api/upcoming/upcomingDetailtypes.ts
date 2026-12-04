@@ -153,6 +153,8 @@ export type UpcomingBadgeResponse = {
   away: string;
   homeBadges: TeamBadge[];
   awayBadges: TeamBadge[];
+  /** この試合のアイコン（ダービーマッチ・首位攻防・今季の対戦 など。2026-12-04 追加。古い API では無い） */
+  matchBadges?: TeamBadge[];
   /** 出さなかった理由など */
   notes: string[];
 };

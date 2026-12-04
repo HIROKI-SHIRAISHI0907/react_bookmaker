@@ -77,6 +77,8 @@ const ADMIN_MENU: AdminMenuGroup[] = [
       { label: "お気に入り国リーグ情報全体反映設定", to: "force/update", desc: "お気に入りに選べるチームの表示 / 非表示（admin_favorites_master）" },
       { label: "リーグ勝ち点情報反映設定", to: "point-setting", desc: "国・リーグごとの勝ち点" },
       { label: "リーグレベル情報反映設定", to: "league-level", desc: "国・リーグごとのリーグの格（昇格・降格の判定用）" },
+      { label: "順位の圏の設定", to: "league-zone", desc: "リーグごとの優勝・昇格 / 昇格プレーオフ / 降格プレーオフ / 降格のチーム数（試合予定のアイコン用）" },
+      { label: "ダービーの設定", to: "derby", desc: "ダービーマッチになる 2 チームの組み合わせ（試合予定のアイコン用）" },
       { label: "チームカラー情報反映設定", to: "manual/teamColor", desc: "チームごとのメイン / サブカラーの確認・更新" },
       { label: "サブリーグ名反映設定", to: "sub-league", desc: "サブリーグへのチーム割り当て" },
       { label: "サブリーグ保有国リーグ登録設定", to: "sub-league-season", desc: "アペルトゥーラ／クラウスラ などサブリーグ単位でシーズンが分かれている国・リーグ" },

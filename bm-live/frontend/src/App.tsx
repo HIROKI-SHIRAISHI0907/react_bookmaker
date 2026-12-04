@@ -26,6 +26,8 @@ import CupCompetitionPage from "./pages/admin/cup/CupCompetitionPage";
 import CupCsvUploadPage from "./pages/admin/csvUpload/CupCsvUploadPage";
 import PointSettingsPage from "./pages/admin/pointSetting/PointSettingsPage";
 import LeagueLevelPage from "./pages/admin/leagueLevel/LeagueLevelPage";
+import LeagueZonePage from "./pages/admin/leagueZone/LeagueZonePage";
+import DerbyPage from "./pages/admin/derby/DerbyPage";
 import SubLeagueSeasonPage from "./pages/admin/subLeagueSeason/SubLeagueSeasonPage";
 import TeamLeagueMovePage from "./pages/admin/teamLeagueMove/TeamLeagueMovePage";
 import TodayCreatedCsvPage from "./pages/admin/csv/TodayCreatedCsvPage";
@@ -155,6 +157,8 @@ export default function App() {
                 <Route path="cup-competition" element={<CupCompetitionPage />} />
                 <Route path="point-setting" element={<PointSettingsPage />} />
                 <Route path="league-level" element={<LeagueLevelPage />} />
+                <Route path="league-zone" element={<LeagueZonePage />} />
+                <Route path="derby" element={<DerbyPage />} />
                 <Route path="users" element={<AdminUserPage />} />
                 <Route path="csv/today" element={<TodayCreatedCsvPage />} />
                 <Route path="matches/by-date" element={<MatchDataByDatePage />} />
