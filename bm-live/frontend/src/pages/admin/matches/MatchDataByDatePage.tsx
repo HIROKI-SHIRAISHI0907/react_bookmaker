@@ -13,6 +13,8 @@ type MatchDataByDateItem = {
   awayTeamName: string;
   addManualFlg: string;
   csvStatus: CsvStatus | string;
+  /** 統計CSVの状態の説明（作成非対象の理由など。ホバーで出す。2026-12-04 追加） */
+  csvReason?: string | null;
   recordTime: string;
 };
 
@@ -27,10 +29,23 @@ type MatchDataByDateListResponse = {
 
 const PAGE_SIZE = 10;
 
-function CsvStatusBadge({ csvStatus }: { csvStatus?: string }) {
-  if (csvStatus === "CREATED") return <StatusBadge tone="ok">統計CSV作成済</StatusBadge>;
-  if (csvStatus === "TARGET") return <StatusBadge tone="info">統計CSV作成可</StatusBadge>;
-  return <StatusBadge tone="neutral">統計CSV作成非対象</StatusBadge>;
+function CsvStatusBadge({ csvStatus, reason }: { csvStatus?: string; reason?: string | null }) {
+  // 2026-12-04: 理由をホバーで出す（作成非対象はなぜ対象外か）
+  const badge =
+    csvStatus === "CREATED" ? (
+      <StatusBadge tone="ok">統計CSV作成済</StatusBadge>
+    ) : csvStatus === "TARGET" ? (
+      <StatusBadge tone="info">統計CSV作成可</StatusBadge>
+    ) : (
+      <StatusBadge tone="neutral">統計CSV作成非対象</StatusBadge>
+    );
+  return reason ? (
+    <span title={reason} className="cursor-help">
+      {badge}
+    </span>
+  ) : (
+    badge
+  );
 }
 
 async function getJsonSafe<T>(url: string): Promise<T> {
@@ -76,7 +91,7 @@ async function getJsonSafe<T>(url: string): Promise<T> {
 
 const COLUMNS: ConsoleColumn<MatchDataByDateItem>[] = [
   { key: "recordTime", header: "記録時間", mono: true, cell: (i) => i.recordTime || "-" },
-  { key: "csvStatus", header: "対象区分", cell: (i) => <CsvStatusBadge csvStatus={i.csvStatus} /> },
+  { key: "csvStatus", header: "対象区分", cell: (i) => <CsvStatusBadge csvStatus={i.csvStatus} reason={i.csvReason} /> },
   { key: "matchId", header: "matchId", mono: true, cell: (i) => i.matchId || "-" },
   { key: "gameId", header: "gameId", mono: true, cell: (i) => i.gameId || "-" },
   { key: "dataCategory", header: "dataCategory", wrap: true, className: "min-w-[220px]", cell: (i) => i.dataCategory || "-" },
@@ -181,6 +196,11 @@ export default function MatchDataByDatePage() {
       />
 
       {errorMessage && <ConsoleNotice tone="ng" title={errorMessage} onClose={() => setErrorMessage("")} />}
+
+      <ConsoleNotice tone="info" title="統計CSVの作成・反映のタイミング">
+        統計用CSVは毎日 4:00（日本時間）の統計用CSV作成で作られ、5:00 の統計の取り込みで統計に反映されます。「作成済」「作成可」はその時点で最新になります（試合が終わってすぐには変わりません）。
+        対象区分にマウスを乗せると、その理由（作成非対象のときは足りないデータ）が出ます。
+      </ConsoleNotice>
 
       <ConsoleTable
         columns={COLUMNS}

@@ -108,14 +108,23 @@ export default function DashboardFavorites({ items, loading, loggedIn = isAuthen
                     ) : (
                       `${formatKickoff(f.kickoff)}　vs ${f.opponent}（${f.homeAway === "H" ? "ホーム" : "アウェー"}）`
                     ))}
-                  {f.status === "NONE" && <span className="text-muted-foreground">予定なし</span>}
+                  {f.status === "NONE" && (
+                    <span className="cursor-help text-muted-foreground" title={UPCOMING_UPDATE_NOTE}>
+                      予定なし
+                    </span>
+                  )}
                 </div>
                 {f.winProb != null && <span className={`shrink-0 font-mono text-[11px] ${f.winProb >= 50 ? "text-emerald-500" : "text-violet-500"}`}>勝つ確率 {f.winProb}%</span>}
               </div>
             </div>
           ))}
+          {/* 2026-12-04: 試合予定が出ないときの説明 */}
+          {items.some((f) => f.status === "NONE") && <p className="text-[11px] leading-snug text-muted-foreground">※ {UPCOMING_UPDATE_NOTE}</p>}
         </div>
       )}
     </div>
   );
 }
+
+/** 試合予定の更新タイミング（2026-12-04 追加） */
+const UPCOMING_UPDATE_NOTE = "試合予定は毎週木曜日にまとめて反映されます。「予定なし」でも、まだ反映されていないだけで試合がある場合があります。";

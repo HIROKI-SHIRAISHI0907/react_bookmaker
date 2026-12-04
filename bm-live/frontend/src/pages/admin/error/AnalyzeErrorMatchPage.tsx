@@ -638,6 +638,12 @@ const AnalyzeErrorMatchesPage: React.FC = () => {
         ]}
       />
 
+      {/* 2026-12-04: いつ自動で見直すか */}
+      <ConsoleNotice tone="info" title="自動で見直すタイミング">
+        BM_B011（統計用CSV作成）は毎日 4:00、BM_B006（統計の取り込み）は毎日 5:00（日本時間）に走ったときに見直します。
+        原因を直しても（シーズン情報・データカテゴリの登録など）、次にそのバッチが走るまでは「未対応」のままです。統計の集計（BM_M0xx）はその試合を次に集計したときに見直します。
+      </ConsoleNotice>
+
       {error && (
         <ConsoleNotice tone="ng" onClose={() => setError(null)}>
           {error}

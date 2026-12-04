@@ -39,7 +39,10 @@ export default function DashboardUpcoming({ leagues, totalCount, totalLeagueCoun
       {loading ? (
         <div className="text-xs text-muted-foreground">読込中...</div>
       ) : leagues.length === 0 ? (
-        <div className="text-xs text-muted-foreground">予定されている試合はありません</div>
+        <div className="text-xs text-muted-foreground">
+          予定されている試合はありません
+          <div className="mt-0.5 text-[11px]">試合予定は毎週木曜日にまとめて反映されます。</div>
+        </div>
       ) : (
         <div className="space-y-3">
           {leagues.map((l) => (

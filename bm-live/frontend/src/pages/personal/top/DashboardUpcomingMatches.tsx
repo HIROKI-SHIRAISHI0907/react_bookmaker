@@ -151,6 +151,7 @@ export default function UpcomingMatches() {
         ) : leagues.length === 0 ? (
           <div className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">
             該当する試合はありません
+            <div className="mt-1 text-xs">試合予定は毎週木曜日にまとめて反映されます。まだ反映されていない試合は出ません。</div>
             {favOnly && (
               <div className="mt-2 text-xs">
                 お気に入りのチームは

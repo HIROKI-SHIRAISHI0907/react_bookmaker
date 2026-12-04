@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { ConsoleButton, ConsoleColumn, ConsoleTable, ConsoleToolbar, DateStepper, FlagBadge, StatChips, fmtNum, todayYmd } from "../../../api/commonAdminDesign";
+import { ConsoleButton, ConsoleColumn, ConsoleNotice, ConsoleTable, ConsoleToolbar, DateStepper, FlagBadge, StatChips, fmtNum, todayYmd } from "../../../api/commonAdminDesign";
 
 type TodayCreatedCsvItem = {
   csvId: string;
@@ -118,6 +118,12 @@ export default function TodayCreatedCsvPage() {
           再読み込み
         </ConsoleButton>
       </ConsoleToolbar>
+
+      {/* 2026-12-04: いつ作られ、いつ反映されるか */}
+      <ConsoleNotice tone="info" title="統計CSVの作成・反映のタイミング">
+        統計用CSVは毎日 4:00（日本時間）の統計用CSV作成でまとめて作られ、5:00 の統計の取り込みで統計に反映されます（反映済みになるのはそのとき）。
+        作れなかった試合と理由は「未反映データ参照」で見られます。
+      </ConsoleNotice>
 
       <StatChips
         loading={loading && data.items.length === 0}
