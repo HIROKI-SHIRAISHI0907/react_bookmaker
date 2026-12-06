@@ -80,7 +80,8 @@ export type MatchDetailResponse = {
   league: string | null;
   leagueLabel: string | null;
   roundLabel: string | null;
-  status: "LIVE" | "HT" | "FINISHED" | "OTHER" | null;
+  // SUSPENDED: データが止まっている（中断の可能性） / ABANDONED: 止まったまま時間が過ぎた（途中終了）。2026-12-06 追加
+  status: "LIVE" | "HT" | "FINISHED" | "SUSPENDED" | "ABANDONED" | "OTHER" | null;
   minuteLabel: string | null;
   homeTeam: string | null;
   awayTeam: string | null;

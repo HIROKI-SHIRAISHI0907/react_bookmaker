@@ -39,7 +39,9 @@ export default function MatchDetail() {
     staleTime: 15_000,
     refetchInterval: (query) => {
       const s = query.state.data?.status;
-      return s === "LIVE" || s === "HT" ? 30_000 : false;
+      if (s === "LIVE" || s === "HT") return 30_000;
+      // 中断中は再開を待って 1 分ごと（2026-12-06）
+      return s === "SUSPENDED" ? 60_000 : false;
     },
   });
 
@@ -211,6 +213,8 @@ const STATUS: Record<string, { text: (m: string | null) => string; className: st
   LIVE: { text: (m) => `LIVE ${m ?? ""}`, className: "bg-rose-500 text-white" },
   HT: { text: () => "ハーフタイム", className: "bg-amber-500/20 text-amber-700 dark:text-amber-300" },
   FINISHED: { text: () => "試合終了", className: "bg-muted text-foreground" },
+  SUSPENDED: { text: () => "中断の可能性", className: "bg-amber-500/20 text-amber-700 dark:text-amber-300" },
+  ABANDONED: { text: () => "途中終了（中止）", className: "bg-muted text-muted-foreground" },
   OTHER: { text: (m) => m ?? "-", className: "bg-muted text-muted-foreground" },
 };
 
