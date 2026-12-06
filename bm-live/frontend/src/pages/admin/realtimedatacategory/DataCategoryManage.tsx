@@ -90,6 +90,8 @@ type RealTimeDataSubDTO = {
   dataCategory: string;
   homeTeamName: string;
   awayTeamName: string;
+  /** 今の dataCategory（指定するとその行だけ書き換える。空文字はカテゴリなしの行。2026-12-06 追加） */
+  currentDataCategory?: string;
 };
 
 /** 更新リクエスト。requestDTO に複数件まとめて渡すとバックエンド側で一括更新される。 */
@@ -110,6 +112,13 @@ type MatchGroup = {
   categoryFormatIcon: string | null;
   leagueCheck: LeagueCheck | null;
   leagueCandidates: string[];
+  /** カテゴリなし（null・空）の行があるか（2026-12-06 追加） */
+  hasEmptyCategory: boolean;
+  /**
+   * 同じホーム・アウェーで、ラウンドありとラウンドなしが別の日の試合だったため分けたグループ（2026-12-06 追加）。
+   * "league" = ラウンドありの方、"other" = ラウンドなしの方（プレーオフなど）。分けていなければ undefined
+   */
+  splitPart?: "league" | "other";
   categories: Array<{
     dataCategory: string;
     formattedDataCategory: string | null;
@@ -459,6 +468,67 @@ function matchesView(g: MatchGroup, v: ViewFilter): boolean {
   }
 }
 
+/** "yyyy-MM-dd HH:mm:ss"（日本時間）をミリ秒に。読めなければ null */
+function timeOf(v: string | null): number | null {
+  if (!v) return null;
+  const t = Date.parse(v.trim().replace(" ", "T"));
+  return Number.isNaN(t) ? null : t;
+}
+
+/**
+ * カテゴリの行が試合中に記録された期間。分からなければ null。
+ * 手動取得の行（終了済を別の日に取り直した行）は日付が試合の日と違うので使わない（同じ試合を別の試合と見誤らないため）
+ */
+function rangeOf(c: MatchGroup["categories"][number]): [number, number] | null {
+  const from = timeOf(c.minRecordTime);
+  const to = timeOf(c.maxRecordTime);
+  return from === null || to === null ? null : [from, to];
+}
+
+/** 別の試合とみなす間隔（12 時間以上離れていれば別の試合） */
+const SEPARATE_MATCH_GAP_MS = 12 * 60 * 60 * 1000;
+
+/** dataCategory にラウンドが付いているか */
+function hasRound(category: string): boolean {
+  return /ラウンド\s*\d+/.test((category || "").normalize("NFKC"));
+}
+
+/**
+ * 同じホーム・アウェーで、ラウンドありのカテゴリとラウンドなしのカテゴリの記録期間が 12 時間以上離れていれば、
+ * 別の試合（リーグ戦とプレーオフなど）として 2 つのグループに分ける（2026-12-06 追加）。
+ * 期間が重なる・近い（同じ試合でカテゴリが揺れただけ）や、期間が分からないときは分けない（null）。
+ */
+function splitSeparateMatches(g: MatchGroup): MatchGroup[] | null {
+  const withRound = g.categories.filter((c) => hasRound(c.dataCategory));
+  const noRound = g.categories.filter((c) => !hasRound(c.dataCategory));
+  if (withRound.length === 0 || noRound.length === 0) return null;
+  for (const a of withRound) {
+    const ra = rangeOf(a);
+    if (!ra) return null;
+    for (const b of noRound) {
+      const rb = rangeOf(b);
+      if (!rb) return null;
+      const gap = Math.max(rb[0] - ra[1], ra[0] - rb[1]);
+      if (gap < SEPARATE_MATCH_GAP_MS) return null;
+    }
+  }
+  return [
+    { ...g, key: `${g.key}__league`, splitPart: "league", categoryFormatIcon: "同一カテゴリ名", hasEmptyCategory: false, categories: withRound },
+    { ...g, key: `${g.key}__other`, splitPart: "other", categoryFormatIcon: "同一カテゴリ名", categories: noRound },
+  ];
+}
+
+/**
+ * グループを更新するリクエスト（2026-12-06 変更）。
+ * 今のカテゴリごとに 1 件にして、そのカテゴリの行だけを書き換える（同じ対戦の別のグループの行を巻き込まない）。
+ */
+function updateRequestsOf(g: MatchGroup, newCategory: string): RealTimeDataSubDTO[] {
+  const base = { dataCategory: newCategory, homeTeamName: g.homeTeamName, awayTeamName: g.awayTeamName };
+  const out: RealTimeDataSubDTO[] = g.categories.map((c) => ({ ...base, currentDataCategory: c.dataCategory }));
+  if (g.hasEmptyCategory || g.categories.length === 0) out.push({ ...base, currentDataCategory: "" });
+  return out;
+}
+
 /** dataCategory × home × away の一覧を home/away 単位のグループにまとめる */
 function groupByMatch(rows: RealTimeDataDTO[]): MatchGroup[] {
   const map = new Map<string, MatchGroup>();
@@ -477,6 +547,7 @@ function groupByMatch(rows: RealTimeDataDTO[]): MatchGroup[] {
         categoryFormatIcon: row.categoryFormatIcon ?? null,
         leagueCheck: row.leagueCheck ?? null,
         leagueCandidates: row.leagueCandidates ?? [],
+        hasEmptyCategory: false,
         categories: [],
       };
       map.set(key, group);
@@ -493,6 +564,8 @@ function groupByMatch(rows: RealTimeDataDTO[]): MatchGroup[] {
         maxRecordTime: row.maxRecordTime ?? null,
         maxManualRecordTime: row.maxManualRecordTime ?? null,
       });
+    } else {
+      group.hasEmptyCategory = true;
     }
 
     if (!group.categoryFormatIcon && row.categoryFormatIcon) {
@@ -501,6 +574,15 @@ function groupByMatch(rows: RealTimeDataDTO[]): MatchGroup[] {
     if (!group.leagueCheck && row.leagueCheck) {
       group.leagueCheck = row.leagueCheck;
       group.leagueCandidates = row.leagueCandidates ?? [];
+    }
+  }
+
+  // 同じ対戦でラウンドありとラウンドなしが別の日の試合なら、別のグループに分ける（プレーオフなど。2026-12-06 追加）
+  for (const g of Array.from(map.values())) {
+    const parts = splitSeparateMatches(g);
+    if (parts) {
+      map.delete(g.key);
+      for (const p of parts) map.set(p.key, p);
     }
   }
 
@@ -727,13 +809,7 @@ export default function RealTimeDataAdminPage() {
 
     try {
       const req: RealTimeDataRequest = {
-        requestDTO: [
-          {
-            dataCategory: newCategory,
-            homeTeamName: group.homeTeamName,
-            awayTeamName: group.awayTeamName,
-          },
-        ],
+        requestDTO: updateRequestsOf(group, newCategory),
       };
 
       const res = await postRealTimeDataUpdate(req);
@@ -774,11 +850,7 @@ export default function RealTimeDataAdminPage() {
 
     try {
       const req: RealTimeDataRequest = {
-        requestDTO: targets.map((g) => ({
-          dataCategory: newCategory,
-          homeTeamName: g.homeTeamName,
-          awayTeamName: g.awayTeamName,
-        })),
+        requestDTO: targets.flatMap((g) => updateRequestsOf(g, newCategory)),
       };
 
       const res = await postRealTimeDataUpdate(req);
@@ -899,6 +971,14 @@ export default function RealTimeDataAdminPage() {
             {g.categoryFormatIcon === "混在" ? (
               <StatusBadge tone="warn" dot={false}>
                 形式混在
+              </StatusBadge>
+            ) : g.splitPart === "other" ? (
+              <StatusBadge tone="neutral" dot={false}>
+                別の試合（プレーオフ等）
+              </StatusBadge>
+            ) : g.splitPart === "league" ? (
+              <StatusBadge tone="neutral" dot={false}>
+                同じ対戦の別試合あり
               </StatusBadge>
             ) : g.categoryFormatIcon === "同一カテゴリ名" ? (
               <StatusBadge tone="ok" dot={false}>
