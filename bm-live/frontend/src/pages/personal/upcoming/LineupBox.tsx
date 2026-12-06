@@ -105,10 +105,28 @@ function TeamColumn({ label, t, confirmed }: { label: string; t: TeamLineup; con
   );
 }
 
-export default function LineupBox({ country, league, home, away, at }: { country: string; league: string; home: string; away: string; at: string | null }) {
+export default function LineupBox({
+  country,
+  league,
+  home,
+  away,
+  at,
+  mid,
+  live,
+}: {
+  country: string;
+  league: string;
+  home: string;
+  away: string;
+  at: string | null;
+  /** 試合ID（試合中の画面から。2026-12-06 追加） */
+  mid?: string | null;
+  /** 試合中の画面（取れていなければ欄ごと出さない） */
+  live?: boolean;
+}) {
   const q = useQuery({
-    queryKey: ["upcoming-lineup", country, league, home, away, at],
-    queryFn: () => fetchPreMatchLineup({ country, league, home, away, at }),
+    queryKey: ["upcoming-lineup", country, league, home, away, at, mid ?? null],
+    queryFn: () => fetchPreMatchLineup({ country, league, home, away, at, mid }),
     enabled: !!home && !!away,
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,
@@ -116,11 +134,12 @@ export default function LineupBox({ country, league, home, away, at }: { country
   if (q.isLoading) return <Skeleton className="h-24 w-full rounded-2xl" />;
   if (q.error) return null; // 補助なので、取れなくても画面は止めない
   const d = q.data;
+  if (live && !d?.found) return null; // 試合中の画面では、取れていない試合は欄を出さない
   const confirmed = d?.status === "CONFIRMED";
   return (
     <section className="rounded-2xl border bg-card p-4" data-testid="lineup-box">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold">スタメン・控え・欠場者</h2>
+        <h2 className="text-sm font-bold">{live ? "スタメン・控え・欠場者（試合前の発表）" : "スタメン・控え・欠場者"}</h2>
         {d?.found ? (
           <span className="text-[10px] text-muted-foreground">
             <span className={`mr-1.5 rounded-full border px-1.5 py-0.5 font-bold ${confirmed ? "border-emerald-300 text-emerald-700 dark:text-emerald-300" : "border-amber-300 text-amber-700 dark:text-amber-300"}`}>

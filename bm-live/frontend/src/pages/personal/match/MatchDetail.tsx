@@ -5,6 +5,7 @@
 //  右: 勝敗確率（このままなら・ライブ中だけ）・順位の変動表・試合情報・会場（地図）
 //  統計詳細データ（GET /v1/api/match-detail/extra?matchId=。試合後に取得したもの）がある試合は、
 //  左側を「概要 / タイムライン / メンバー / 選手スタッツ」のタブにする（無ければ今までどおり）
+//  統計詳細データが無い間（試合中など）は、試合前に取ったスタメン・控え・欠場者（LineupBox）を左の一番上に出す（2026-12-06 追加）
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, MapPin } from "lucide-react";
@@ -20,6 +21,7 @@ import { TeamLink } from "../teams/TeamForm";
 import MatchFlowChart from "./MatchFlowChart";
 import VenueBox from "../venue/VenueBox";
 import CupFatigueBox from "../component/cupFatigue/CupFatigueBox";
+import LineupBox from "../upcoming/LineupBox";
 import { DetailGoalList, EventTimeline, HalfScores, LineupView, MomentumChart, PlayerStatsTable, TeamTotals, TopPlayers } from "./MatchDetailExtra";
 
 export const MATCH_DETAIL_PATH = "/match-detail";
@@ -78,6 +80,18 @@ export default function MatchDetail() {
             <ScoreHeader d={d} ex={ex} />
             <div className="grid items-start gap-4 lg:grid-cols-[1fr_340px]">
               <div className="min-w-0 space-y-4">
+                {/* 試合前に取ったスタメン・控え・欠場者（試合後の統計詳細データが無い間だけ。2026-12-06 追加） */}
+                {!ex && d.homeTeam && d.awayTeam && (
+                  <LineupBox
+                    country={d.country ?? ""}
+                    league={d.league ?? ""}
+                    home={d.homeTeam}
+                    away={d.awayTeam}
+                    at={d.recordTime ?? null}
+                    mid={d.matchId}
+                    live
+                  />
+                )}
                 {ex ? (
                   <DetailTabs d={d} ex={ex} />
                 ) : (

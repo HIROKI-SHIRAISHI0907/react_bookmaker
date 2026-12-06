@@ -43,9 +43,10 @@ export async function fetchUpcomingBadges(p: { country: string; league: string; 
 }
 
 /** GET /v1/api/upcoming-detail/lineup?country=&league=&home=&away=&at=（試合直前のスタメン・控え・欠場者。2026-12-04 追加） */
-export async function fetchPreMatchLineup(p: { country: string; league: string; home: string; away: string; at?: string | null }): Promise<PreMatchLineupResponse> {
+export async function fetchPreMatchLineup(p: { country: string; league: string; home: string; away: string; at?: string | null; mid?: string | null }): Promise<PreMatchLineupResponse> {
   const q = new URLSearchParams({ country: p.country, league: p.league, home: p.home, away: p.away });
   if (p.at) q.set("at", p.at);
+  if (p.mid) q.set("mid", p.mid); // 試合ID（試合中の画面から。2026-12-06 追加）
   const res = await fetch(`/v1/api/upcoming-detail/lineup?${q.toString()}`, {
     cache: "no-store",
     headers: { Accept: "application/json", ...authHeader() },

@@ -21,6 +21,10 @@ export default function FavoriteEdit() {
   const [keyword, setKeyword] = useState("");
   const [leagueKey, setLeagueKey] = useState(""); // "国|リーグ"
   const [message, setMessage] = useState<string | null>(null);
+  // 追加したがサーバーの一覧にまだ出てこないチーム（2026-12-06 追加）。
+  //  追加の直後に取り直した一覧に入っていないことがあり、仮の行が消えて「追加したのに出ない」になっていた。
+  //  一覧に出てくるまで（または削除するまで）画面には出し続ける
+  const [pending, setPending] = useState<{ country: string; league: string; team: string; at: number }[]>([]);
 
   const [country, league] = leagueKey ? leagueKey.split("|") : ["", ""];
 
@@ -37,6 +41,9 @@ export default function FavoriteEdit() {
   // 追加・削除の後: 返ってきた一覧ですぐ画面を書き換え、念のためサーバーから取り直す（2026-11 変更）
   //  返ってきた一覧に追加したチームが無いとき（直後の読み取りで見えない場合）でも、画面にはすぐ出す
   const applyResult = (r: FavoriteEditResponse, added?: { country: string; league: string; team: string }) => {
+    if (added && r.message && r.message.endsWith("を追加しました")) {
+      setPending((p) => [...p.filter((x) => !(x.country === added.country && x.league === added.league && x.team === added.team)), { ...added, at: Date.now() }]);
+    }
     let teamsNext = r.teams ?? [];
     if (added && !teamsNext.some((t) => t.country === added.country && t.league === added.league && t.team === added.team)) {
       // 取り直すまでの仮の行（id は負の数。削除ボタンは取り直した後に使える）
@@ -54,16 +61,26 @@ export default function FavoriteEdit() {
   });
   const remove = useMutation({ mutationFn: (id: number) => deleteFavoriteTeam(id), onSuccess: (r) => applyResult(r) });
 
+  // サーバーの一覧 ＋ まだ出てこない追加分（10 分たったら諦める）
+  const shownTeams = useMemo(() => {
+    const list = teams.data?.teams ?? [];
+    const extra = pending
+      .filter((x) => Date.now() - x.at < 10 * 60_000)
+      .filter((x) => !list.some((t) => t.country === x.country && t.league === x.league && t.team === x.team))
+      .map((x) => ({ id: -x.at, country: x.country, league: x.league, team: x.team }));
+    return [...list, ...extra];
+  }, [teams.data, pending]);
+
   const grouped = useMemo(() => {
     const m = new Map<string, NonNullable<typeof teams.data>["teams"]>();
-    for (const t of teams.data?.teams ?? []) {
+    for (const t of shownTeams) {
       const k = `${t.country} / ${t.league}`;
       m.set(k, [...(m.get(k) ?? []), t]);
     }
     return [...m.entries()];
-  }, [teams.data]);
+  }, [shownTeams]);
 
-  const count = teams.data?.teams.length ?? 0;
+  const count = shownTeams.length;
   const max = teams.data?.maxTeams ?? 30;
   const busy = add.isPending || remove.isPending;
 
