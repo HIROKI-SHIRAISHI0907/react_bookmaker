@@ -175,6 +175,27 @@ export type LineupPlayer = {
   recentGoals: number;
   /** エース復帰 */
   aceReturn: boolean;
+  // ---- 試合中（2026-12-06 追加） ----
+  /** 出場した（スタメン・途中出場） / 今ピッチにいる */
+  played: boolean;
+  onPitch: boolean;
+  /** 途中出場の分・代わった選手 / 途中交代の分・入った選手 */
+  subInMinute: string | null;
+  subInFor: string | null;
+  subOutMinute: string | null;
+  subOutBy: string | null;
+  goals: number;
+  ownGoals: number;
+  yellow: number;
+  red: number;
+};
+
+/** 交代 1 回（試合中。2026-12-06 追加） */
+export type LineupSubstitution = {
+  side: "HOME" | "AWAY" | string;
+  minute: string | null;
+  playerIn: string | null;
+  playerOut: string | null;
 };
 
 export type LineupMissing = {
@@ -207,4 +228,9 @@ export type PreMatchLineupResponse = {
   home: TeamLineup;
   away: TeamLineup;
   notes: string[];
+  /** キックオフ後に取ったか・ページの試合の状態・終わったか・交代の履歴（2026-12-06 追加） */
+  live: boolean;
+  matchStatus: string | null;
+  finished: boolean;
+  substitutions: LineupSubstitution[];
 };
