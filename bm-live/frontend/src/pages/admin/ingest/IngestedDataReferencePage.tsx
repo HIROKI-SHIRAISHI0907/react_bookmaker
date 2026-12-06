@@ -784,7 +784,7 @@ export default function IngestedDataReferenceAdminPage() {
 
       <ConsolePanel
         title="ラウンドが欠けているチーム"
-        info="未来データもリアルタイムデータも無い試合は一覧に出ないので、チームごとに無いラウンドを CSV で出します。国は検索条件の国（空ならスクレイピング対象の全リーグ）、リーグを空にするとその国の全リーグ"
+        info="チームごとに、リアルタイムデータが無いラウンドを CSV で出します（予定はあるのに取れていない／延期でこれから／予定も無い を分けて出します）。国は検索条件の国（空ならスクレイピング対象の全リーグ）、リーグを空にするとその国の全リーグ"
       >
         <div className="flex flex-wrap items-end gap-2">
           <ConsoleField label="リーグ（空なら全リーグ）">
@@ -803,7 +803,7 @@ export default function IngestedDataReferenceAdminPage() {
       )}
       {missingCsv.done && (
         <ConsoleNotice tone="ok" title={`${missingCsv.done} をダウンロードしました`} onClose={() => setMissingCsv({ loading: false })}>
-          チームごとに、1 〜 そのリーグで出てきた最後のラウンドのうち、未来データにもリアルタイムデータにも無いラウンドを出しています（そのシーズンの試合だけ）。
+          チームごとに、1 〜 そのチームの終わっているはずの最後のラウンドのうち、リアルタイムデータが無いラウンドを出しています（そのシーズンの試合だけ）。「予定はあるがデータが無い」は終了済データの取り直し、「予定も無い」は未来データの登録が必要です。
         </ConsoleNotice>
       )}
 
