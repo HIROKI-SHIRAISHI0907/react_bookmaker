@@ -1,6 +1,7 @@
 // 順位の圏の設定  /admin/league-zone（2026-12-04 追加）
 //  GET / POST /v1/api/admin/league-zone（league_zone_master）
-//  リーグごとに、上位から「優勝・昇格」「昇格プレーオフ」、下位から「降格」「降格プレーオフ」のチーム数を入れる。
+//  リーグごとに「優勝・昇格」「昇格プレーオフ」「降格プレーオフ」「降格」の順位の範囲（何位〜何位）を入れる
+//  （2026-12-06 変更: チーム数 → 範囲。圏どうしは連続していなくてよい。1 つの順位だけなら同じ数字を 2 つ）。
 //  使わない圏は空欄（例: 1 部は昇格プレーオフなし）。試合予定のアイコン（降格圏・残留争い・6ポイントマッチ など）に使う。
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,8 +22,17 @@ import {
   type ConsoleColumn,
 } from "../../../api/commonAdminDesign";
 
-type Field = "topCount" | "topPoCount" | "bottomPoCount" | "bottomCount";
-const FIELDS: Field[] = ["topCount", "topPoCount", "bottomPoCount", "bottomCount"];
+type Field = "topFrom" | "topTo" | "topPoFrom" | "topPoTo" | "bottomPoFrom" | "bottomPoTo" | "bottomFrom" | "bottomTo";
+const FIELDS: Field[] = ["topFrom", "topTo", "topPoFrom", "topPoTo", "bottomPoFrom", "bottomPoTo", "bottomFrom", "bottomTo"];
+
+/** 圏（始まり・終わりの項目と表示） */
+type Zone = { from: Field; to: Field; label: (r: LeagueZoneEntity) => string; cls: string };
+const ZONES: Zone[] = [
+  { from: "topFrom", to: "topTo", label: (r) => topLabel(r), cls: "bg-emerald-50 text-emerald-700" },
+  { from: "topPoFrom", to: "topPoTo", label: () => "昇格PO", cls: "bg-sky-50 text-sky-700" },
+  { from: "bottomPoFrom", to: "bottomPoTo", label: () => "降格PO", cls: "bg-amber-50 text-amber-700" },
+  { from: "bottomFrom", to: "bottomTo", label: () => "降格", cls: "bg-rose-50 text-rose-700" },
+];
 
 type Row = LeagueZoneEntity & { key: string; input: Record<Field, string> };
 
@@ -47,20 +57,50 @@ function toRows(items: LeagueZoneEntity[]): Row[] {
   return items.map((e) => ({
     ...e,
     key: keyOf(e.country, e.league),
-    input: { topCount: orig(e, "topCount"), topPoCount: orig(e, "topPoCount"), bottomPoCount: orig(e, "bottomPoCount"), bottomCount: orig(e, "bottomCount") },
+    input: Object.fromEntries(FIELDS.map((f) => [f, orig(e, f)])) as Record<Field, string>,
   }));
 }
 
-/** 入力中の値で、順位のどこが何の圏かを並べる（例: 1-2 昇格 / 3-6 昇格PO / 19 降格PO / 20-22 降格） */
+/** 入力チェック（エラーの文言。無ければ空）。サーバーと同じ: 両方入れるか両方空・1〜99・始まり ≦ 終わり・チーム数以下・重ならない */
+function validate(r: Row): string[] {
+  const errs: string[] = [];
+  const done: Array<{ name: string; from: number; to: number }> = [];
+  const label = `${r.country} / ${r.league}`;
+  for (const z of ZONES) {
+    const name = z.label(r);
+    const from = parse(r.input[z.from]);
+    const to = parse(r.input[z.to]);
+    if (from === undefined || to === undefined) {
+      errs.push(`${label}: ${name}の順位は 1〜99 の整数で入力してください`);
+      continue;
+    }
+    if (from == null && to == null) continue;
+    if (from == null || to == null) {
+      errs.push(`${label}: ${name}は始まりと終わりの両方を入れてください（1 つの順位だけなら同じ数字）`);
+      continue;
+    }
+    if (from > to) {
+      errs.push(`${label}: ${name}の始まり（${from}位）が終わり（${to}位）より後ろです`);
+      continue;
+    }
+    if (r.teamCount > 0 && to > r.teamCount) {
+      errs.push(`${label}: ${name}の終わり（${to}位）がチーム数（${r.teamCount}）を超えています`);
+      continue;
+    }
+    for (const d of done) {
+      if (from <= d.to && d.from <= to) errs.push(`${label}: ${name}（${from}〜${to}位）と${d.name}（${d.from}〜${d.to}位）の範囲が重なっています`);
+    }
+    done.push({ name, from, to });
+  }
+  return errs;
+}
+
+/** 入力中の値で、順位のどこが何の圏かを順位の順に並べる（例: 1-2位 昇格 / 3-6位 昇格PO / 17位 降格PO / 18-20位 降格） */
 function ZonePreview({ r }: { r: Row }) {
-  const n = r.teamCount;
-  const v = Object.fromEntries(FIELDS.map((f) => [f, parse(r.input[f]) ?? 0])) as Record<Field, number>;
-  if (!n || (v.topCount + v.topPoCount + v.bottomPoCount + v.bottomCount === 0)) return <span className="text-gray-400">-</span>;
-  const parts: Array<{ label: string; from: number; to: number; cls: string }> = [];
-  if (v.topCount) parts.push({ label: topLabel(r), from: 1, to: v.topCount, cls: "bg-emerald-50 text-emerald-700" });
-  if (v.topPoCount) parts.push({ label: "昇格PO", from: v.topCount + 1, to: v.topCount + v.topPoCount, cls: "bg-sky-50 text-sky-700" });
-  if (v.bottomPoCount) parts.push({ label: "降格PO", from: n - v.bottomCount - v.bottomPoCount + 1, to: n - v.bottomCount, cls: "bg-amber-50 text-amber-700" });
-  if (v.bottomCount) parts.push({ label: "降格", from: n - v.bottomCount + 1, to: n, cls: "bg-rose-50 text-rose-700" });
+  const parts = ZONES.map((z) => ({ label: z.label(r), from: parse(r.input[z.from]), to: parse(r.input[z.to]), cls: z.cls }))
+    .filter((p): p is { label: string; from: number; to: number; cls: string } => typeof p.from === "number" && typeof p.to === "number" && p.from <= p.to)
+    .sort((a, b) => a.from - b.from);
+  if (parts.length === 0) return <span className="text-gray-400">-</span>;
   return (
     <span className="inline-flex flex-wrap gap-1 text-[11px]">
       {parts.map((p) => (
@@ -126,17 +166,13 @@ export default function LeagueZonePage() {
     const errs: string[] = [];
     const items: LeagueZoneItem[] = [];
     changed.forEach((r) => {
-      const v = FIELDS.map((f) => parse(r.input[f]));
-      if (v.some((x) => x === undefined)) {
-        errs.push(`${r.country} / ${r.league}: チーム数は 0〜99 の整数で入力してください（空欄・0 はなし）`);
+      const e = validate(r);
+      if (e.length > 0) {
+        errs.push(...e);
         return;
       }
-      const [top, topPo, bottomPo, bottom] = v as Array<number | null>;
-      if (r.teamCount > 0 && (top ?? 0) + (topPo ?? 0) + (bottomPo ?? 0) + (bottom ?? 0) > r.teamCount) {
-        errs.push(`${r.country} / ${r.league}: 圏の合計がチーム数（${r.teamCount}）を超えています`);
-        return;
-      }
-      items.push({ country: r.country, league: r.league, topCount: top, topPoCount: topPo, bottomPoCount: bottomPo, bottomCount: bottom });
+      const v = Object.fromEntries(FIELDS.map((f) => [f, parse(r.input[f]) ?? null])) as Record<Field, number | null>;
+      items.push({ country: r.country, league: r.league, ...v });
     });
     if (errs.length > 0) {
       setErrors(errs);
@@ -146,7 +182,7 @@ export default function LeagueZonePage() {
     mutation.mutate(items);
   };
 
-  const numCell = (f: Field, placeholder: string) => (r: Row) => {
+  const numInput = (r: Row, f: Field, placeholder: string) => {
     const invalid = parse(r.input[f]) === undefined;
     return (
       <ConsoleCellInput
@@ -154,11 +190,21 @@ export default function LeagueZonePage() {
         inputMode="numeric"
         dirty={r.input[f].trim() !== orig(r, f)}
         placeholder={placeholder}
+        aria-label={placeholder}
         onChange={(e) => setInput(r.key, f, e.target.value)}
-        className={`!min-w-[56px] w-16 text-right font-mono tabular-nums ${invalid ? "!border-red-400 !bg-red-50" : ""}`}
+        className={`!min-w-[40px] w-11 text-right font-mono tabular-nums ${invalid ? "!border-red-400 !bg-red-50" : ""}`}
       />
     );
   };
+  /** 圏の範囲（始まり〜終わり） */
+  const rangeCell = (z: Zone) => (r: Row) => (
+    <span className="inline-flex items-center gap-1">
+      {numInput(r, z.from, "から")}
+      <span className="text-gray-400">〜</span>
+      {numInput(r, z.to, "まで")}
+      <span className="text-[11px] text-gray-500">位</span>
+    </span>
+  );
 
   const columns: ConsoleColumn<Row>[] = [
     { key: "country", header: "国", cell: (r) => r.country },
@@ -173,10 +219,10 @@ export default function LeagueZonePage() {
       ),
     },
     { key: "teams", header: "チーム数", align: "right", mono: true, cell: (r) => r.teamCount },
-    { key: "top", header: "優勝・昇格（上位）", align: "right", className: "py-1", cell: numCell("topCount", "なし") },
-    { key: "topPo", header: "昇格PO（その下）", align: "right", className: "py-1", cell: numCell("topPoCount", "なし") },
-    { key: "bottomPo", header: "降格PO（降格の上）", align: "right", className: "py-1", cell: numCell("bottomPoCount", "なし") },
-    { key: "bottom", header: "降格（下位）", align: "right", className: "py-1", cell: numCell("bottomCount", "なし") },
+    { key: "top", header: "優勝・昇格", className: "py-1", cell: rangeCell(ZONES[0]) },
+    { key: "topPo", header: "昇格PO", className: "py-1", cell: rangeCell(ZONES[1]) },
+    { key: "bottomPo", header: "降格PO", className: "py-1", cell: rangeCell(ZONES[2]) },
+    { key: "bottom", header: "降格", className: "py-1", cell: rangeCell(ZONES[3]) },
     { key: "preview", header: "順位の圏", wrap: true, cell: (r) => <ZonePreview r={r} /> },
     {
       key: "state",
@@ -199,10 +245,11 @@ export default function LeagueZonePage() {
     <div>
       <ConsoleToolbar
         title="順位の圏の設定"
-        info="優勝・昇格 / 昇格PO / 降格PO / 降格（league_zone_master）"
+        info="優勝・昇格 / 昇格PO / 降格PO / 降格 の順位の範囲（league_zone_master）"
         description={
           <>
-            リーグごとに<b>チーム数</b>で入れます。上位から「優勝・昇格」（1 部は優勝、2 部以下は自動昇格）、その下の「昇格プレーオフ」。下位から「降格」、その上の「降格プレーオフ・入れ替え戦」。
+            リーグごとに、圏ごとの<b>順位の範囲（何位〜何位）</b>を入れます。「優勝・昇格」（1 部は優勝、2 部以下は自動昇格）・「昇格プレーオフ」・「降格プレーオフ・入れ替え戦」・「降格」。
+            圏どうしは連続していなくて大丈夫です（どの圏にも入らない順位があってよい）。1 つの順位だけなら同じ数字を 2 つ（例: 16〜16）。
             使わない圏は空欄（例: 1 部は昇格プレーオフなし）。試合予定のアイコン（降格圏・残留争い・6ポイントマッチ・優勝争い など）に使います。
           </>
         }

@@ -1,6 +1,6 @@
 // 順位の圏の設定（/admin/league-zone）の API（2026-12-04 追加）
 //  GET  /v1/api/admin/league-zone  シーズン情報の有効なリーグと、その圏の設定
-//  POST /v1/api/admin/league-zone  変更したリーグだけ送る（4 つとも空ならそのリーグの設定を消す）
+//  POST /v1/api/admin/league-zone  変更したリーグだけ送る（全部空ならそのリーグの設定を消す）
 
 export type LeagueZoneEntity = {
   country: string;
@@ -9,14 +9,19 @@ export type LeagueZoneEntity = {
   leagueLevel: number | null;
   /** 有効なチーム数 */
   teamCount: number;
-  /** 上位 N チーム（1 部は優勝、2 部以下は自動昇格） */
-  topCount: number | null;
-  /** その下 N チーム（昇格プレーオフ） */
-  topPoCount: number | null;
-  /** 降格圏の上 N チーム（降格プレーオフ・入れ替え戦） */
-  bottomPoCount: number | null;
-  /** 下位 N チーム（自動降格） */
-  bottomCount: number | null;
+  // 圏ごとの順位の範囲（何位〜何位。設定が無い圏は null。2026-12-06 変更: チーム数 → 範囲。圏どうしは連続していなくてよい）
+  /** 優勝・昇格（1 部は優勝、2 部以下は自動昇格） */
+  topFrom: number | null;
+  topTo: number | null;
+  /** 昇格プレーオフ */
+  topPoFrom: number | null;
+  topPoTo: number | null;
+  /** 降格プレーオフ・入れ替え戦 */
+  bottomPoFrom: number | null;
+  bottomPoTo: number | null;
+  /** 自動降格 */
+  bottomFrom: number | null;
+  bottomTo: number | null;
   updateTime: string | null;
   updateId: string | null;
 };
@@ -24,10 +29,14 @@ export type LeagueZoneEntity = {
 export type LeagueZoneItem = {
   country: string;
   league: string;
-  topCount: number | null;
-  topPoCount: number | null;
-  bottomPoCount: number | null;
-  bottomCount: number | null;
+  topFrom: number | null;
+  topTo: number | null;
+  topPoFrom: number | null;
+  topPoTo: number | null;
+  bottomPoFrom: number | null;
+  bottomPoTo: number | null;
+  bottomFrom: number | null;
+  bottomTo: number | null;
 };
 
 const BASE_URL = "/v1/api/admin/league-zone";

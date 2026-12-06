@@ -293,7 +293,8 @@ function RankingView({ d, unitLabel }: { d: RankingResponse; unitLabel: string }
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.4} />
-                  <XAxis dataKey="round" tick={{ fontSize: 11 }} label={{ value: "ラウンド", position: "insideBottomRight", offset: -4, fontSize: 10 }} />
+                  {/* 2026-12-06: ラウンドの数字を間引かずに全部出す（以前は重なりそうな数字を recharts が自動で省いていた） */}
+                  <XAxis dataKey="round" interval={0} minTickGap={0} tick={{ fontSize: 10 }} label={{ value: "ラウンド", position: "insideBottomRight", offset: -4, fontSize: 10 }} />
                   <YAxis reversed domain={[1, maxRank]} allowDecimals={false} tick={{ fontSize: 11 }} width={28} interval={0} ticks={Array.from({ length: maxRank }, (_, k) => k + 1)} />
                   <Tooltip content={<RankTooltip d={d} colors={colors} selected={selected} />} />
                   {order.map((i) => {
