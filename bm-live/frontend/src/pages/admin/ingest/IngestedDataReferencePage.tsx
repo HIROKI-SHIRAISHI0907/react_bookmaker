@@ -82,7 +82,14 @@ type FetchStatusDTO = {
   pickupTime?: string | null;
   doneTime?: string | null;
   jsonKey?: string | null;
+  /** 依頼したもの（A012 = 画面から、B012 = 毎日 0:10 の B012 が自動で。2026-12-08 追加） */
+  requestedBy?: string | null;
 };
+
+/** 自動での依頼か（B012 が前日〜7 日前の足りない試合を毎日 JSON に入れる） */
+function isAutoRequest(f: FetchStatusDTO) {
+  return (f.requestedBy ?? "").trim() === "B012";
+}
 
 const FETCH_STATUS_VIEW: Record<string, { label: string; tone: BadgeTone; note: string }> = {
   QUEUED: { label: "依頼中", tone: "neutral", note: "取得の JSON に入りました（スクレイパーが読むのを待っています）" },
@@ -96,6 +103,7 @@ function fetchStatusTitle(kindLabel: string, f: FetchStatusDTO) {
   const v = FETCH_STATUS_VIEW[f.status ?? ""];
   return [
     `${kindLabel}: ${v ? `${v.label} … ${v.note}` : f.status ?? "-"}`,
+    isAutoRequest(f) ? "自動（毎日 0:10 の B012 が前日〜7 日前の足りない試合を依頼）" : "画面から依頼",
     f.requestTime ? `依頼 ${f.requestTime}` : "",
     f.pickupTime ? `読まれた ${f.pickupTime}` : "",
     f.doneTime ? `${f.status === "NG" ? "取れず" : "取得済"} ${f.doneTime}` : "",
@@ -113,6 +121,7 @@ function FetchStatusBadge({ kindLabel, f }: { kindLabel: string; f?: FetchStatus
     <span title={fetchStatusTitle(kindLabel, f)} className="whitespace-nowrap">
       <StatusBadge tone={v.tone}>
         {kindLabel ? `${kindLabel} ${v.label}` : v.label}
+        {isAutoRequest(f) ? "（自動）" : ""}
       </StatusBadge>
     </span>
   );
