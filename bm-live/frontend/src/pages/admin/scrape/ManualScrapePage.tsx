@@ -14,26 +14,6 @@ import {
   StatusBadge,
 } from "../../../api/commonAdminDesign";
 
-type StatExecuteRequest = {
-  country?: string;
-  league?: string;
-  season?: string;
-};
-
-type StatExecuteResponse = {
-  taskArn?: string;
-  batchCd?: string;
-};
-
-type StatCountryLeagueOption = {
-  country: string;
-  leagues: string[];
-};
-
-type StatCountryLeagueOptionsResponse = {
-  countries: StatCountryLeagueOption[];
-};
-
 /** API（サーバ）側のrunMode。dev.web.api.bm_a009.EcsScrapeTaskProgressRequest と一致させる */
 type FutureRunMode = "WEEK" | "NEXT_DAY_ONLY" | "SPECIFIC_DATE";
 
@@ -72,8 +52,6 @@ type FileCheckItem = { label?: string; bucket?: string; key?: string | null; exi
 type FileCheckTask = { taskCode?: string; ready?: boolean; summary?: string; items?: FileCheckItem[] };
 type FileCheckResponse = { tasks?: FileCheckTask[] };
 const RUN_URL = `/v1/api/admin/scrape/ecs/run`;
-const STAT_EACH_URL = `/v1/api/stat/each`;
-const STAT_OPTIONS_URL = `/v1/api/admin/stat/options`;
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { credentials: "include" });
@@ -129,7 +107,7 @@ const BATCH_CODES = [
   "B008（RealData）",
   // B009（NoGame: 試合なし時間帯）はこの画面では使わないので外した（2026-11）
   "B010（FinGetting）",
-  "B014（Stat）",
+  // B014（Stat: 国・リーグ別の統計取り込み）はこの画面では使わないので外した（2026-12）
   "B015（Geografic）",
   // 2026-11 追加: 統計詳細データ（試合詳細スクレイピング。ecs.scraper.B016 = bm-detail-data-batch）
   "B016（MatchDetail）",
@@ -142,7 +120,6 @@ export default function ManualScrapePage() {
 
   // 表示名（括弧書き）を変えても判定がずれないように、素のコードで判定する
   const isB007 = toPureBatchCode(batchCode) === "B007";
-  const isB014 = toPureBatchCode(batchCode) === "B014";
   const isB005 = toPureBatchCode(batchCode) === "B005";
   const isB016 = toPureBatchCode(batchCode) === "B016";
 
@@ -154,10 +131,6 @@ export default function ManualScrapePage() {
   // ===== B007 =====
   const [isMasterModalOpen, setIsMasterModalOpen] = useState(false);
 
-  // ===== B014 =====
-  const [country, setCountry] = useState("");
-  const [league, setLeague] = useState("");
-  const [season, setSeason] = useState("");
 
   // ===== B005 =====
   const [futureRunMode, setFutureRunMode] = useState<FutureRunModeUi>("WEEK");
@@ -231,37 +204,7 @@ export default function ManualScrapePage() {
 
   const isRunning = useMemo(() => progressQuery.data?.status === "RUNNING", [progressQuery.data]);
 
-  // ===== B014 options =====
-  const statOptionsQuery = useQuery({
-    queryKey: ["stat-country-league-options"],
-    enabled: isB014,
-    queryFn: () => getJson<StatCountryLeagueOptionsResponse>(STAT_OPTIONS_URL),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const countryOptions = useMemo(() => statOptionsQuery.data?.countries ?? [], [statOptionsQuery.data]);
-
-  const leagueOptions = useMemo(() => {
-    const selected = countryOptions.find((x) => x.country === country);
-    return selected?.leagues ?? [];
-  }, [countryOptions, country]);
-
   useEffect(() => {
-    if (!country) {
-      setLeague("");
-      return;
-    }
-    if (!leagueOptions.includes(league)) {
-      setLeague("");
-    }
-  }, [country, leagueOptions, league]);
-
-  useEffect(() => {
-    if (!isB014) {
-      setCountry("");
-      setLeague("");
-      setSeason("");
-    }
     if (!isB007) {
       setIsMasterModalOpen(false);
     }
@@ -269,9 +212,8 @@ export default function ManualScrapePage() {
       setFutureRunMode("WEEK");
       setFutureTargetDate("");
     }
-  }, [isB014, isB007, isB005]);
+  }, [isB007, isB005]);
 
-  const b014CanRun = !isB014 || (country.trim() !== "" && league.trim() !== "" && !statOptionsQuery.isLoading && !statOptionsQuery.isError);
   const b005CanRun = !isB005 || !isB005SpecificDateMode || (futureTargetDate.trim() !== "" && isFutureTargetDateInRange);
 
   // ===== B007: all_league_master.csv があるか（/v1/api/admin/file-checks の B007） =====
@@ -289,15 +231,6 @@ export default function ManualScrapePage() {
   // ===== Run =====
   const runMutation = useMutation({
     mutationFn: async () => {
-      if (isB014) {
-        const body: StatExecuteRequest = {
-          country: country.trim() || undefined,
-          league: league.trim() || undefined,
-          season: season.trim() || undefined,
-        };
-        return await postJson<StatExecuteResponse>(STAT_EACH_URL, body);
-      }
-
       if (isB005) {
         const body = buildFutureRequestBody(toApiRunMode(futureRunMode), futureTargetDate);
         return await postJson<EcsRunResponse>(RUN_URL, body);
@@ -343,19 +276,11 @@ export default function ManualScrapePage() {
   const teamsTotal = progressQuery.data?.teamsTotal ?? null;
 
 
-  const runButtonDisabled = runMutation.isPending || isRunning || masterMutation.isPending || nextDayMutation.isPending || !b014CanRun || !b005CanRun;
+  const runButtonDisabled = runMutation.isPending || isRunning || masterMutation.isPending || nextDayMutation.isPending || !b005CanRun;
 
   const runButtonTitle = isRunning
     ? "RUNNING中のため実行できません"
-    : isB014 && statOptionsQuery.isLoading
-      ? "B014 の選択肢を読み込み中です"
-      : isB014 && statOptionsQuery.isError
-        ? "B014 の選択肢取得に失敗しています"
-        : isB014 && !country.trim()
-          ? "B014 は国を選択してください"
-          : isB014 && !league.trim()
-            ? "B014 はリーグを選択してください"
-            : isB005 && isB005SpecificDateMode && !futureTargetDate.trim()
+    : isB005 && isB005SpecificDateMode && !futureTargetDate.trim()
               ? "B005 は対象日を指定してください"
               : isB005 && isB005SpecificDateMode && futureTargetDate.trim() && !isFutureTargetDateInRange
                 ? futureRunMode === "SPECIFIC_DATE_PAST"
@@ -370,7 +295,7 @@ export default function ManualScrapePage() {
       <ConsoleToolbar
         title="スクレイピングCSV情報取得管理"
         info="ECS起動（RUN）と進捗監視"
-        description="B005 は特定日（未来 / 過去）・翌日取得、B007 は all_league_master.csv からマスタ登録まで、B014 は国・リーグ指定実行に対応しています。"
+        description="B005 は特定日（未来 / 過去）・翌日取得、B007 は all_league_master.csv からマスタ登録まで対応しています。"
       >
         <StatusBadge tone={statusTone(status)}>{status ?? "-"}</StatusBadge>
         {busy ? <StatusBadge tone="warn">処理中…</StatusBadge> : <StatusBadge tone="neutral">待機中</StatusBadge>}
@@ -484,33 +409,6 @@ export default function ManualScrapePage() {
             </>
           )}
 
-          {isB014 && (
-            <>
-              <ConsoleField label="Country（B014）">
-                <ConsoleSelect value={country} onChange={(e) => setCountry(e.target.value)} disabled={busy || statOptionsQuery.isLoading} className="w-44">
-                  <option value="">選択してください</option>
-                  {countryOptions.map((c) => (
-                    <option key={c.country} value={c.country}>
-                      {c.country}
-                    </option>
-                  ))}
-                </ConsoleSelect>
-              </ConsoleField>
-              <ConsoleField label="League">
-                <ConsoleSelect value={league} onChange={(e) => setLeague(e.target.value)} disabled={busy || statOptionsQuery.isLoading || !country} className="w-48">
-                  <option value="">選択してください</option>
-                  {leagueOptions.map((lg) => (
-                    <option key={lg} value={lg}>
-                      {lg}
-                    </option>
-                  ))}
-                </ConsoleSelect>
-              </ConsoleField>
-              <ConsoleField label="Season（任意）">
-                <ConsoleInput value={season} onChange={(e) => setSeason(e.target.value)} disabled={busy} placeholder="例: 2025" className="w-28" />
-              </ConsoleField>
-            </>
-          )}
         </div>
 
         {/* 補足・実行条件 */}
@@ -526,7 +424,7 @@ export default function ManualScrapePage() {
             </>
           ) : isB007 ? (
             <>aws-s3-all-league-csv の all_league_master.csv があれば「マスタ登録」でマスタに登録できます（確認は15秒ごと）。</>
-          ) : isB014 ? null : isB016 ? (
+          ) : isB016 ? (
             <>
               aws-s3-detail-data-csv 直下の b016_game_detail_path_&lt;連番&gt;.json をすべて読み、統計詳細データを取得します（読み終わった JSON は削除）。
               JSON は「試合予定・リアルタイムデータ突合確認参照」の「統計詳細データ取得」ボタンや B012 で作られます。
@@ -553,21 +451,6 @@ export default function ManualScrapePage() {
           </ConsoleNotice>
         )}
 
-        {isB014 && statOptionsQuery.isError && (
-          <ConsoleNotice tone="ng" title="B014選択肢取得エラー" className="mb-0 mt-2.5">
-            {(statOptionsQuery.error as Error).message}
-          </ConsoleNotice>
-        )}
-        {isB014 && !statOptionsQuery.isLoading && !statOptionsQuery.isError && !countryOptions.length && (
-          <ConsoleNotice tone="warn" title="B014選択肢なし" className="mb-0 mt-2.5">
-            国・リーグの選択肢が取得できませんでした。マスタデータをご確認ください。
-          </ConsoleNotice>
-        )}
-        {isB014 && !b014CanRun && !statOptionsQuery.isLoading && !statOptionsQuery.isError && countryOptions.length > 0 && (
-          <ConsoleNotice tone="warn" title="B014の実行条件" className="mb-0 mt-2.5">
-            B014を実行するには、国とリーグの両方を選択してください。
-          </ConsoleNotice>
-        )}
       </ConsolePanel>
 
       {/* ===== 進捗 ===== */}

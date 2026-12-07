@@ -8,7 +8,6 @@ import {
   ConsoleInput,
   ConsoleNotice,
   ConsolePanel,
-  ConsoleSelect,
   ConsoleToolbar,
   NoticeTone,
   SegmentedTabs,
@@ -18,8 +17,6 @@ import {
 
 /** ============ Types ============ */
 type StatRequestResource = {
-  country?: string;
-  league?: string;
   season?: string;
   readyFlg?: boolean;
 };
@@ -65,19 +62,6 @@ type BatchFileCheckResponseResource = {
   tasks?: BatchFileCheckTaskResource[];
 };
 
-type StatCountryLeagueOptionResource = {
-  country?: string;
-  leagues?: string[];
-};
-
-type StatCountryLeagueOptionsResponseResource = {
-  countries?: StatCountryLeagueOptionResource[];
-};
-
-type SelectOption = {
-  label: string;
-  value: string;
-};
 
 type Tone = "gray" | "blue" | "emerald" | "amber" | "rose";
 
@@ -103,7 +87,6 @@ type AlertType = "info" | "success" | "error" | "warning";
 const ALERT_TONE: Record<AlertType, NoticeTone> = { info: "info", success: "ok", error: "ng", warning: "warn" };
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
-const STAT_OPTIONS_ENDPOINT = "/v1/api/admin/stat/options";
 const FILE_CHECKS_ENDPOINT = "/v1/api/admin/file-checks";
 
 /**
@@ -418,15 +401,6 @@ export default function DataFetchAdminPage() {
         precheckMode: "always",
       },
       {
-        id: "B006_EACH",
-        code: "B006-each",
-        title: "統計CSVデータ取り入れ実行（国別 / 国リーグ別）",
-        description: "country または country + league を指定して統計CSVを取り込む",
-        endpoint: "/v1/api/stat/each",
-        precheckMode: "always",
-        precheckTaskCode: "B006",
-      },
-      {
         id: "B013",
         code: "B013",
         title: "シーズン終了後削除処理",
@@ -498,13 +472,7 @@ export default function DataFetchAdminPage() {
     return list;
   }, [tasks]);
 
-  const [country, setCountry] = useState("");
-  const [league, setLeague] = useState("");
   const [season, setSeason] = useState("");
-
-  const [statOptions, setStatOptions] = useState<StatCountryLeagueOptionsResponseResource | null>(null);
-  const [statOptionsLoading, setStatOptionsLoading] = useState(false);
-  const [statOptionsError, setStatOptionsError] = useState<string | null>(null);
 
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [results, setResults] = useState<Record<string, StatResponseResource | null>>({});
@@ -544,42 +512,11 @@ export default function DataFetchAdminPage() {
 
   const requestBody = useMemo<StatRequestResource>(() => {
     const body: StatRequestResource = {};
-    const c = toTrimOrNull(country);
-    const l = toTrimOrNull(league);
     const s = toTrimOrNull(season);
-    if (c) body.country = c;
-    if (l) body.league = l;
     if (s) body.season = s;
     return body;
-  }, [country, league, season]);
+  }, [season]);
 
-  const countryOptions = useMemo<SelectOption[]>(() => {
-    return (statOptions?.countries ?? [])
-      .filter((x) => !!x.country)
-      .map((x) => ({
-        label: x.country as string,
-        value: x.country as string,
-      }));
-  }, [statOptions]);
-
-  const leagueOptions = useMemo<SelectOption[]>(() => {
-    const selected = (statOptions?.countries ?? []).find((x) => x.country === country);
-    return (selected?.leagues ?? []).map((item) => ({
-      label: item,
-      value: item,
-    }));
-  }, [statOptions, country]);
-
-  const handleCountryChange = (nextCountry: string) => {
-    setCountry(nextCountry);
-
-    const selected = (statOptions?.countries ?? []).find((x) => x.country === nextCountry);
-    const leagues = selected?.leagues ?? [];
-
-    if (!leagues.includes(league)) {
-      setLeague("");
-    }
-  };
 
   const loadFileChecks = async () => {
     setFileChecksLoading(true);
@@ -597,42 +534,12 @@ export default function DataFetchAdminPage() {
     }
   };
 
-  const loadStatOptions = async () => {
-    setStatOptionsLoading(true);
-    setStatOptionsError(null);
-
-    try {
-      const url = `${API_BASE}${STAT_OPTIONS_ENDPOINT}`;
-      const data = await getJsonSafe<StatCountryLeagueOptionsResponseResource>(url);
-      setStatOptions(data);
-    } catch (e: unknown) {
-      setStatOptionsError(getErrorMessage(e));
-    } finally {
-      setStatOptionsLoading(false);
-    }
-  };
 
   useEffect(() => {
     loadFileChecks();
-    loadStatOptions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!country) return;
-
-    const selected = (statOptions?.countries ?? []).find((x) => x.country === country);
-    if (!selected) {
-      setCountry("");
-      setLeague("");
-      return;
-    }
-
-    const leagues = selected.leagues ?? [];
-    if (league && !leagues.includes(league)) {
-      setLeague("");
-    }
-  }, [statOptions, country, league]);
 
   const runTask = async (
     t: TaskDef,
@@ -731,8 +638,6 @@ export default function DataFetchAdminPage() {
     return true;
   });
 
-  const statOptionsBadgeTone: Tone = statOptionsError ? "rose" : statOptionsLoading ? "amber" : "emerald";
-  const statOptionsBadgeLabel = statOptionsError ? "候補取得失敗" : statOptionsLoading ? "候補取得中…" : `候補API OK（${countryOptions.length} countries）`;
 
   /** 事前確認の詳細 */
   const renderFileCheckPanel = (task: TaskDef, fileCheck?: BatchFileCheckTaskResource) => (
@@ -966,10 +871,6 @@ export default function DataFetchAdminPage() {
         <StatusBadge tone={API_BASE ? "ok" : "warn"} dot={false}>
           {API_BASE ? `API: ${API_BASE}` : "API_BASE 未設定"}
         </StatusBadge>
-        <StatusBadge tone={TONE[statOptionsBadgeTone]}>{statOptionsBadgeLabel}</StatusBadge>
-        <ConsoleButton onClick={() => void loadStatOptions()} loading={statOptionsLoading}>
-          候補更新
-        </ConsoleButton>
         <ConsoleButton variant="primary" onClick={() => void loadFileChecks()} loading={fileChecksLoading}>
           {!fileChecksLoading && <RefreshCw className="h-3.5 w-3.5" />}
           状態更新
@@ -979,11 +880,6 @@ export default function DataFetchAdminPage() {
       {fileChecksError && (
         <ConsoleNotice tone="warn" title="事前確認の取得に失敗" onClose={() => setFileChecksError(null)}>
           {fileChecksError}
-        </ConsoleNotice>
-      )}
-      {statOptionsError && (
-        <ConsoleNotice tone="warn" title="国・リーグ候補の取得に失敗" onClose={() => setStatOptionsError(null)}>
-          {statOptionsError}
         </ConsoleNotice>
       )}
 
@@ -1001,8 +897,6 @@ export default function DataFetchAdminPage() {
             <ConsoleButton
               size="sm"
               onClick={() => {
-                setCountry("");
-                setLeague("");
                 setSeason("");
               }}
             >
@@ -1018,30 +912,8 @@ export default function DataFetchAdminPage() {
       >
         {paramsOpen && (
           <>
-            <div className="mb-2 text-xs text-gray-500">country を選ぶと、その国に紐づく league のみ選択できます。入力した値は各タスクの request body に入れて送信します。</div>
+            <div className="mb-2 text-xs text-gray-500">入力した値は各タスクの request body に入れて送信します。</div>
             <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-              <ConsoleField label="country" hint="B006-each で利用する国を選択">
-                <ConsoleSelect value={country} onChange={(e) => handleCountryChange(e.target.value)} disabled={statOptionsLoading || countryOptions.length === 0} className="w-full">
-                  <option value="">{statOptionsLoading ? "読込中…" : countryOptions.length > 0 ? "国を選択" : "候補なし"}</option>
-                  {countryOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </ConsoleSelect>
-              </ConsoleField>
-
-              <ConsoleField label="league" hint="選択した国に紐づくリーグのみ表示">
-                <ConsoleSelect value={league} onChange={(e) => setLeague(e.target.value)} disabled={statOptionsLoading || !country || leagueOptions.length === 0} className="w-full">
-                  <option value="">{!country ? "先に国を選択" : leagueOptions.length > 0 ? "リーグを選択" : "候補なし"}</option>
-                  {leagueOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </ConsoleSelect>
-              </ConsoleField>
-
               <ConsoleField label="season" hint="必要な場合のみ指定">
                 <ConsoleInput value={season} onChange={(e) => setSeason(e.target.value)} placeholder="例: 2025" className="w-full" />
               </ConsoleField>
