@@ -93,11 +93,9 @@ const COLUMNS: ConsoleColumn<MatchDataByDateItem>[] = [
   { key: "recordTime", header: "記録時間", mono: true, cell: (i) => i.recordTime || "-" },
   { key: "csvStatus", header: "対象区分", cell: (i) => <CsvStatusBadge csvStatus={i.csvStatus} reason={i.csvReason} /> },
   { key: "matchId", header: "matchId", mono: true, cell: (i) => i.matchId || "-" },
-  { key: "gameId", header: "gameId", mono: true, cell: (i) => i.gameId || "-" },
   { key: "dataCategory", header: "dataCategory", wrap: true, className: "min-w-[220px]", cell: (i) => i.dataCategory || "-" },
   { key: "home", header: "home", cell: (i) => i.homeTeamName || "-" },
   { key: "away", header: "away", cell: (i) => i.awayTeamName || "-" },
-  { key: "matchKey", header: "matchKey", mono: true, className: "text-gray-500", cell: (i) => i.matchKey || "-" },
 ];
 
 export default function MatchDataByDatePage() {
@@ -205,7 +203,7 @@ export default function MatchDataByDatePage() {
       <ConsoleTable
         columns={COLUMNS}
         rows={items}
-        rowKey={(i, idx) => `${i.matchKey || "row"}-${idx}`}
+        rowKey={(i, idx) => `${i.matchId || i.matchKey || "row"}-${idx}`}
         loading={loading}
         emptyText="指定日の対戦データはありません。"
         paging={{ page: response.page || 1, pageSize: response.size || PAGE_SIZE, total: response.count, onChange: handlePageChange }}

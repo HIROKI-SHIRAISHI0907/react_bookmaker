@@ -304,7 +304,14 @@ const FETCH_KIND_LABEL: Record<FetchKind, string> = { finished: "終了済デー
  *   - finished: 終了済データが「なし」の試合だけ needFinished=true（B008 → fin_getting_data の JSON）
  *   - detail  : 統計詳細データが「なし」の試合だけ needDetail=true（b016_game_detail_path_<連番>.json）
  *   もう「あり」の試合は入れない。
+ * 2026-12-09: もう依頼してある試合（取得状況が「依頼中」「取得中」。自動〈B012〉・画面のどちらの依頼でも）も入れない。
+ *   「取得済」「取れず」は、まだ「なし」なら入れる（取り直し）。
  */
+function isFetchInFlight(row: IngestedRowDTO, kind: FetchKind): boolean {
+  const f = kind === "finished" ? row.finishedFetch : row.detailFetch;
+  return f?.status === "QUEUED" || f?.status === "RUNNING";
+}
+
 function buildFinGettingRequestFromRows(rows: IngestedRowDTO[], kind: FetchKind): FinGettingRequest {
   type Group = {
     matchDate: string | null;
@@ -312,6 +319,7 @@ function buildFinGettingRequestFromRows(rows: IngestedRowDTO[], kind: FetchKind)
     matchUrl: string | null;
     hasFinished: boolean;
     hasDetail: boolean;
+    inFlight: boolean;
   };
 
   const grouped = new Map<string, Group>();
@@ -333,9 +341,11 @@ function buildFinGettingRequestFromRows(rows: IngestedRowDTO[], kind: FetchKind)
         matchUrl: gameLink,
         hasFinished: Boolean(row.hasFinishedData),
         hasDetail: Boolean(row.hasDetailData),
+        inFlight: isFetchInFlight(row, kind),
       });
       continue;
     }
+    if (isFetchInFlight(row, kind)) existing.inFlight = true;
 
     if (!existing.matchDate && matchDate) existing.matchDate = matchDate;
     if (!existing.matchId && matchId) existing.matchId = matchId;
@@ -348,6 +358,8 @@ function buildFinGettingRequestFromRows(rows: IngestedRowDTO[], kind: FetchKind)
 
   for (const [, g] of grouped) {
     if (!g.matchDate || !g.matchId) continue;
+    // 2026-12-09: もう依頼してある（依頼中・取得中）試合は入れない
+    if (g.inFlight) continue;
 
     const needFinished = kind === "finished" && !g.hasFinished;
     const needDetail = kind === "detail" && !g.hasDetail;
@@ -524,7 +536,7 @@ export default function IngestedDataReferenceAdminPage() {
       const req = buildFinGettingRequestFromRows(rows, kind);
 
       if (req.matches.length === 0) {
-        setExecError(`${FETCH_KIND_LABEL[kind]}を取る試合が0件です（すべて「あり」、または試合日・試合IDが取れません）。`);
+        setExecError(`${FETCH_KIND_LABEL[kind]}を取る試合が0件です（すべて「あり」・もう依頼済み（依頼中・取得中）、または試合日・試合IDが取れません）。`);
         return;
       }
 
@@ -634,7 +646,7 @@ export default function IngestedDataReferenceAdminPage() {
       const fullReq = buildFinGettingRequestFromRows(allRows, kind);
 
       if (fullReq.matches.length === 0) {
-        setBulkError(`${FETCH_KIND_LABEL[kind]}を取る試合が0件です（すべて「あり」、または試合日・試合IDが取れません）。`);
+        setBulkError(`${FETCH_KIND_LABEL[kind]}を取る試合が0件です（すべて「あり」・もう依頼済み（依頼中・取得中）、または試合日・試合IDが取れません）。`);
         return;
       }
 

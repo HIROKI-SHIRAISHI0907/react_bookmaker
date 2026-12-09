@@ -4,6 +4,8 @@ import { ConsoleButton, ConsoleColumn, ConsoleNotice, ConsoleTable, ConsoleToolb
 
 type TodayCreatedCsvItem = {
   csvId: string;
+  /** 01 自動作成 / 02 手動作成（終了済データだけ・CSV なし） / 03 欠け値 / 04 中断再開（2026-12-09 追加） */
+  sourceType?: string | null;
   dataCategory: string;
   season: string;
   homeTeamName: string;
@@ -23,11 +25,37 @@ type TodayCreatedCsvListResponse = {
 
 const PAGE_SIZE = 50;
 
+/** csv_detail_manage.source_type の表示（2026-12-09 追加） */
+const SOURCE_TYPE_LABEL: Record<string, string> = {
+  "01": "自動作成",
+  "02": "終了済のみ",
+  "03": "欠け値",
+  "04": "中断再開",
+};
+
 const isFin = (flg: string | null | undefined) => String(flg ?? "").trim() === "1";
 
 const COLUMNS: ConsoleColumn<TodayCreatedCsvItem>[] = [
   { key: "registerTime", header: "登録日時", mono: true, cell: (r) => r.registerTime || "-" },
-  { key: "csvId", header: "CSV ID", mono: true, cell: (r) => r.csvId || "-" },
+  {
+    key: "csvId",
+    header: "CSV ID",
+    mono: true,
+    // 2026-12-09: 終了済データだけで統計に入れた試合（source_type 02）は CSV が無いので、仮の CSV ID は出さない
+    cell: (r) =>
+      String(r.sourceType ?? "").trim() === "02" ? (
+        <span className="font-sans text-gray-500" title="終了済データだけで統計に入れた試合（統計 CSV は作れない）">
+          CSV なし（終了済データのみ）
+        </span>
+      ) : (
+        r.csvId || "-"
+      ),
+  },
+  {
+    key: "sourceType",
+    header: "作成元",
+    cell: (r) => SOURCE_TYPE_LABEL[String(r.sourceType ?? "").trim()] ?? (r.sourceType || "-"),
+  },
   { key: "dataCategory", header: "データカテゴリ", wrap: true, className: "min-w-[220px]", cell: (r) => r.dataCategory || "-" },
   { key: "season", header: "シーズン", cell: (r) => r.season || "-" },
   { key: "homeTeamName", header: "ホーム", cell: (r) => r.homeTeamName || "-" },
