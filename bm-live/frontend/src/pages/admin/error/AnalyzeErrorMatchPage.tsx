@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, HelpCircle, RefreshCw, Search, Wrench } from "lucide-react";
+import { Link } from "react-router-dom";
 import {
   BadgeTone,
   ConsoleButton,
@@ -29,8 +30,21 @@ import {
  *   - 明細のダウンロード（CSV。今の絞り込み / 選択した行 / 1件 / 未対応すべて）
  * =================================================================== */
 
+/** 次の対応（2026-12-09 追加。未対応の行だけ API が入れる） */
+type AnalyzeErrorAction = {
+  /** SEASON / CATEGORY / CONDITION / DATA / DEV */
+  code?: string;
+  label?: string;
+  /** READY（直っている・4:00 で反映見込み）/ TODO（要対応）/ CHECK（内容を見て判断）/ DEV（開発で調査） */
+  state?: string;
+  note?: string | null;
+  path?: string | null;
+  pathLabel?: string | null;
+};
+
 type AnalyzeError = {
   seq: string;
+  action?: AnalyzeErrorAction | null;
   bmNumber?: string;
   errorType?: string;
   errorTypeLabel?: string;
@@ -64,6 +78,7 @@ type AnalyzeErrorListResponse = {
 };
 
 type AnalyzeErrorSummary = {
+  action?: AnalyzeErrorAction | null;
   bmNumber?: string;
   errorType?: string;
   errorTypeLabel?: string;
@@ -257,6 +272,38 @@ function countryLeagueLabel(country?: string, league?: string): string {
 
 /* ---------- 部品 ---------- */
 
+/** 次の対応の状態ごとのアイコン・色（2026-12-09 追加） */
+const ACTION_STATE: Record<string, { icon: React.ReactNode; text: string; className: string }> = {
+  READY: { icon: <CheckCircle2 className="h-4 w-4" />, text: "4:00 で反映見込み", className: "text-emerald-700" },
+  TODO: { icon: <AlertTriangle className="h-4 w-4" />, text: "要対応", className: "text-orange-600" },
+  CHECK: { icon: <HelpCircle className="h-4 w-4" />, text: "内容を確認", className: "text-gray-500" },
+  DEV: { icon: <Wrench className="h-4 w-4" />, text: "開発で調査", className: "text-red-700" },
+};
+
+/** 次の対応（アイコン・対応の内容・対応する画面へのリンク） */
+const ActionCell: React.FC<{ action?: AnalyzeErrorAction | null; compact?: boolean }> = ({ action, compact }) => {
+  if (!action || !action.state) return <span className="text-gray-400">-</span>;
+  const st = ACTION_STATE[action.state] ?? ACTION_STATE.CHECK;
+  return (
+    <div className="min-w-[160px]" title={[st.text, action.note ?? ""].filter(Boolean).join("：")}>
+      <div className={`flex items-center gap-1 font-bold ${st.className}`}>
+        {st.icon}
+        <span>{action.state === "READY" ? st.text : action.label ?? st.text}</span>
+      </div>
+      {!compact && action.note && <div className="mt-0.5 text-[11px] text-gray-500">{action.note}</div>}
+      {action.path && action.state !== "READY" && (
+        <Link
+          to={action.path}
+          onClick={(ev) => ev.stopPropagation()}
+          className="mt-0.5 inline-block text-[11px] font-bold text-indigo-600 hover:underline"
+        >
+          {action.pathLabel ?? "対応する画面"} へ
+        </Link>
+      )}
+    </div>
+  );
+};
+
 const FieldChips: React.FC<{ errorField?: string }> = ({ errorField }) => {
   const fields = splitFields(errorField);
   if (fields.length === 0) return <span className="text-gray-300">-</span>;
@@ -409,6 +456,17 @@ const AnalyzeErrorMatchesPage: React.FC = () => {
   /* ----- ページング ----- */
 
   const items = useMemo(() => response?.items ?? [], [response]);
+
+  /** このページの次の対応の内訳（2026-12-09 追加） */
+  const pageActions = useMemo(() => {
+    let ready = 0;
+    let todo = 0;
+    items.forEach((e) => {
+      if (e.action?.state === "READY") ready++;
+      else if (e.action?.state === "TODO") todo++;
+    });
+    return { ready, todo };
+  }, [items]);
   const total = response?.total ?? 0;
   const currentOffset = response?.offset ?? offset;
   const currentLimit = response?.limit ?? PAGE_SIZE;
@@ -549,6 +607,7 @@ const AnalyzeErrorMatchesPage: React.FC = () => {
   const summaryColumns: ConsoleColumn<AnalyzeErrorSummary>[] = [
     { key: "bm", header: "BM", mono: true, cell: (s) => toDisplay(s.bmNumber) },
     { key: "type", header: "種別", cell: (s) => <StatusBadge tone={getTypeTone(s.errorType)}>{toDisplay(s.errorTypeLabel ?? s.errorType)}</StatusBadge> },
+    { key: "action", header: "次の対応", cell: (s) => <ActionCell action={s.action} compact /> },
     { key: "cl", header: "国 / リーグ", cell: (s) => countryLeagueLabel(s.country, s.league) },
     { key: "field", header: "原因の項目", cell: (s) => <FieldChips errorField={s.errorField} /> },
     { key: "unresolved", header: "未対応", align: "right", cell: (s) => <b className="text-red-700 tabular-nums">{s.unresolvedCount ?? 0}</b> },
@@ -574,6 +633,7 @@ const AnalyzeErrorMatchesPage: React.FC = () => {
     { key: "last", header: "最終発生", mono: true, cell: (e) => formatDateTimeJst(e.lastOccurredAt) },
     { key: "bm", header: "BM", mono: true, cell: (e) => toDisplay(e.bmNumber) },
     { key: "type", header: "種別", cell: (e) => <StatusBadge tone={getTypeTone(e.errorType)}>{toDisplay(e.errorTypeLabel ?? e.errorType)}</StatusBadge> },
+    { key: "action", header: "次の対応", wrap: true, cell: (e) => <ActionCell action={e.action} /> },
     { key: "cl", header: "国 / リーグ", cell: (e) => countryLeagueLabel(e.country, e.league) },
     {
       key: "match",
@@ -635,6 +695,8 @@ const AnalyzeErrorMatchesPage: React.FC = () => {
           { label: "未対応がある BM", value: fmtNum(totals.bmCount) },
           { label: "記録されたエラー（対応済みを含む）", value: `${fmtNum(totals.rows)}件` },
           { label: "発生回数の合計", value: `${fmtNum(totals.occurred)}回` },
+          { label: "このページの 4:00 で反映見込み", value: `${fmtNum(pageActions.ready)}件`, tone: pageActions.ready > 0 ? "ok" : undefined },
+          { label: "このページの要対応", value: `${fmtNum(pageActions.todo)}件`, tone: pageActions.todo > 0 ? "warn" : undefined },
         ]}
       />
 
@@ -642,6 +704,11 @@ const AnalyzeErrorMatchesPage: React.FC = () => {
       <ConsoleNotice tone="info" title="自動で見直すタイミング">
         BM_B011（統計用CSV作成）は毎日 4:00、BM_B006（統計の取り込み）は毎日 5:00（日本時間）に走ったときに見直します。
         原因を直しても（シーズン情報・データカテゴリの登録など）、次にそのバッチが走るまでは「未対応」のままです。統計の集計（BM_M0xx）はその試合を次に集計したときに見直します。
+        <br />
+        「次の対応」: <CheckCircle2 className="inline h-3.5 w-3.5 text-emerald-700" /> 直っている（次の 4:00 で反映見込み）/
+        <AlertTriangle className="inline h-3.5 w-3.5 text-orange-600" /> 要対応（リンク先の画面で直す）/
+        <HelpCircle className="inline h-3.5 w-3.5 text-gray-500" /> 内容を見て判断 /
+        <Wrench className="inline h-3.5 w-3.5 text-red-700" /> 画面では直らない（開発で調査）
       </ConsoleNotice>
 
       {error && (
@@ -873,6 +940,9 @@ const AnalyzeErrorMatchesPage: React.FC = () => {
 
               <DetailRow label="seq">
                 <span className="font-mono">{detail.seq}</span>
+              </DetailRow>
+              <DetailRow label="次の対応">
+                <ActionCell action={detail.action} />
               </DetailRow>
               <DetailRow label="試合">{matchLabel(detail)}</DetailRow>
               <DetailRow label="キー">{toDisplay(detail.dataCategory)}</DetailRow>
