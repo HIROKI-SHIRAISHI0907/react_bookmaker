@@ -8,12 +8,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Info, TrendingDown, TrendingUp } from "lucide-react";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { fetchUpcomingExtraStats } from "../../../api/upcoming/upcomingDetailapi";
-import type { BadgeTone, RecordRow, RedCardStats, TeamBadge, TeamExtraStats } from "../../../api/upcoming/upcomingDetailtypes";
+import type { BadgeTone, RecordRow, RedCardStats, StatLine, TeamBadge, TeamExtraStats } from "../../../api/upcoming/upcomingDetailtypes";
 
-type Tab = "goals" | "yellow" | "red" | "distance" | "weather";
+type Tab = "goals" | "stats" | "flow" | "yellow" | "red" | "distance" | "weather";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "goals", label: "時間帯別のゴール" },
+  { value: "stats", label: "スタッツ" },
+  { value: "flow", label: "試合の流れ" },
   { value: "yellow", label: "イエローカード" },
   { value: "red", label: "退場者が出た試合" },
   { value: "distance", label: "移動距離（アウェー時）" },
@@ -265,8 +267,96 @@ function RecordTable({ rows, highlight }: { rows: RecordRow[]; highlight?: strin
 }
 
 function source(t: TeamExtraStats): string {
+  if (t.source === "FINISHED") return `終了済の試合から（${t.leagueTeams}チーム）`;
   if (!t.season) return "データなし";
   return `${t.season}${t.otherLeague && t.league ? `・${t.league}` : ""}（${t.leagueTeams}チーム）`;
+}
+
+/** スタッツ（自チーム・相手の1試合平均を両チーム並べる） */
+function StatsTable({ h, a }: { h: TeamExtraStats; a: TeamExtraStats }) {
+  const keys = Array.from(new Map([...(h.statLines ?? []), ...(a.statLines ?? [])].map((l) => [l.key, l.label])).entries());
+  if (keys.length === 0) return <div className="text-xs text-muted-foreground">スタッツのデータがありません</div>;
+  const pick = (t: TeamExtraStats, k: string): StatLine | undefined => (t.statLines ?? []).find((l) => l.key === k);
+  const v = (x: number | null | undefined, unit: string) => (x == null ? "-" : `${x.toFixed(unit === "%" ? 1 : 2)}${unit === "%" ? "%" : ""}`);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[320px] text-[11px]">
+        <thead>
+          <tr className="text-muted-foreground">
+            <th className="text-left font-normal">1試合平均</th>
+            <th className="text-left font-normal" colSpan={2}>
+              <div className="truncate">{h.team}</div>
+            </th>
+            <th className="text-left font-normal" colSpan={2}>
+              <div className="truncate">{a.team}</div>
+            </th>
+          </tr>
+          <tr className="text-[10px] text-muted-foreground">
+            <th />
+            <th className="text-left font-normal">自チーム</th>
+            <th className="text-left font-normal">相手</th>
+            <th className="text-left font-normal">自チーム</th>
+            <th className="text-left font-normal">相手</th>
+          </tr>
+        </thead>
+        <tbody>
+          {keys.map(([k, label]) => {
+            const hl = pick(h, k);
+            const al = pick(a, k);
+            const unit = hl?.unit ?? al?.unit ?? "";
+            return (
+              <tr key={k} className="border-t">
+                <td className="py-1 pr-2">{label}</td>
+                <td className="py-1 pr-2 font-mono">
+                  {v(hl?.forValue, unit)}
+                  <Rank r={hl?.forRank} of={h.leagueTeams} />
+                </td>
+                <td className="py-1 pr-2 font-mono text-muted-foreground">
+                  {v(hl?.againstValue, unit)}
+                  <Rank r={hl?.againstRank} of={h.leagueTeams} />
+                </td>
+                <td className="py-1 pr-2 font-mono">
+                  {v(al?.forValue, unit)}
+                  <Rank r={al?.forRank} of={a.leagueTeams} />
+                </td>
+                <td className="py-1 font-mono text-muted-foreground">
+                  {v(al?.againstValue, unit)}
+                  <Rank r={al?.againstRank} of={a.leagueTeams} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** 試合の流れ */
+function FlowBlock({ t }: { t: TeamExtraStats }) {
+  return (
+    <div className="min-w-0">
+      <div className="mb-1 truncate text-xs font-bold">{t.team}</div>
+      {t.flowGames === 0 ? (
+        <div className="text-[11px] text-muted-foreground">時間帯別のデータがありません</div>
+      ) : (
+        <>
+          <RecordTable rows={t.flow ?? []} />
+          <div className="mt-1 flex flex-wrap gap-x-3 text-[11px]">
+            <span>
+              逆転勝ち {t.comebackWins}試合
+              <Rank r={t.comebackWinsRank} of={t.leagueTeams} />
+            </span>
+            <span>
+              リードを守れなかった {t.leadsLost}試合
+              <Rank r={t.leadsLostRank} of={t.leagueTeams} />
+            </span>
+          </div>
+          <div className="text-[10px] text-muted-foreground">{t.flowGames}試合（時間帯別のデータがある試合）</div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export default function ExtraStatsBox({ country, league, home, away }: { country: string; league: string; home: string; away: string }) {
@@ -313,6 +403,15 @@ export default function ExtraStatsBox({ country, league, home, away }: { country
       </div>
 
       {tab === "goals" && <SegmentTable h={h} a={a} kind="goals" />}
+
+      {tab === "stats" && <StatsTable h={h} a={a} />}
+
+      {tab === "flow" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FlowBlock t={h} />
+          <FlowBlock t={a} />
+        </div>
+      )}
 
       {tab === "yellow" && (
         <>
@@ -364,7 +463,8 @@ export default function ExtraStatsBox({ country, league, home, away }: { country
       )}
 
       <div className="mt-3 text-[10px] text-muted-foreground">
-        ※「N位」は同じリーグ・シーズンの中の順位（1試合平均で比較。得点・カードは多い順、失点は少ない順、退場・距離・天気は勝ち点の多い順）。平均は 得点-失点。
+        ※「N位」は同じリーグ・シーズンの中の順位（1試合平均で比較。得点・カード・スタッツの自チームは多い順、失点・スタッツの相手は少ない順、退場・距離・天気・試合の流れは勝ち点の多い順）。平均は 得点-失点。
+        {(h.source === "FINISHED" || a.source === "FINISHED") && " 統計CSVがまだ無いリーグは、終了済の試合から作っています（取れていない試合があると少なめになります）。"}
         {tab === "goals" && " 41-45 は前半の終わり（アディショナルタイムを含む）、AT は後半のアディショナルタイム。"}
         {tab === "distance" && " 本拠地どうしの直線距離。今回と同じ距離の区分を黄色にしています。"}
       </div>

@@ -278,8 +278,22 @@ export type RecordRow = {
   rankOf: number;
 };
 
+/** スタッツ 1 行（1試合平均。自チーム: 多い順 / 相手: 少ない順の順位） */
+export type StatLine = {
+  key: string;
+  label: string;
+  unit: string;
+  games: number;
+  forValue: number | null;
+  againstValue: number | null;
+  forRank: number | null;
+  againstRank: number | null;
+};
+
 export type TeamExtraStats = {
   team: string;
+  /** 元データ（STATS = 統計CSVから作った統計 / FINISHED = 終了済の試合から作った） */
+  source?: "STATS" | "FINISHED" | null;
   season: string | null;
   country: string | null;
   league: string | null;
@@ -307,6 +321,15 @@ export type TeamExtraStats = {
   distance: RecordRow[];
   noLocation: boolean;
   weather: RecordRow[];
+  /** スタッツ（支配率・期待値・シュートなど） */
+  statLines: StatLine[];
+  /** 試合の流れ（先制した・された、前半リード・同点・ビハインドの試合の成績） */
+  flow: RecordRow[];
+  flowGames: number;
+  comebackWins: number;
+  leadsLost: number;
+  comebackWinsRank: number | null;
+  leadsLostRank: number | null;
   /** この統計から作ったアイコン（上り調子・終盤に強い など） */
   badges: TeamBadge[];
 };
