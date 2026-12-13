@@ -52,6 +52,7 @@ import MailInfoRegisterPage from "./pages/admin/mail/MailInfoRegisterPage"; // M
 import MailInfoUpdatePage from "./pages/admin/mail/MailUpdateFormPage";
 import MyRequestsPage from "./pages/admin/approve/MyRequestsPage";
 import AwsDashboardPage from "./pages/admin/checkData/AwsDashboardPage";
+import PermissionErrorPage from "./pages/admin/permission/PermissionErrorPage";
 import AnalyzeErrorMatchesPage from "./pages/admin/error/AnalyzeErrorMatchPage";
 import FavoriteEdit from "./pages/personal/favorite/FavoriteEdit";
 import Rankings, { RANKINGS_PATH } from "./pages/personal/ranking/Rankings";
@@ -232,6 +233,16 @@ export default function App() {
                   element={
                     <RequireRole role="ADMIN">
                       <AwsDashboardPage />
+                    </RequireRole>
+                  }
+                />
+
+                {/* 権限エラー確認（2026-12-13 追加。ロール名・ARN を表示するため管理者のみ） */}
+                <Route
+                  path="aws/permission-errors"
+                  element={
+                    <RequireRole role="ADMIN">
+                      <PermissionErrorPage />
                     </RequireRole>
                   }
                 />

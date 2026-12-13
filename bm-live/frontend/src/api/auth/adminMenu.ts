@@ -115,6 +115,8 @@ const ADMIN_MENU: AdminMenuGroup[] = [
       { label: "非稼働ECS管理", to: "noecs", desc: "ECS停止時間と試合時間" },
       // IAM・IP・DNS などアカウント情報を表示するため管理者のみ
       { label: "AWSリソース状況", to: "aws/dashboard", roles: ["ADMIN"] },
+      // 2026-12-13: Lambda・ECS のログの権限エラー（AccessDenied など）。ロール名・ARN を出すため管理者のみ
+      { label: "権限エラー確認", to: "aws/permission-errors", desc: "Lambda・ECS のログの AccessDenied", roles: ["ADMIN"] },
     ],
   },
   {
