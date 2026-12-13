@@ -1,6 +1,6 @@
 // これからの試合の詳細の API
 import { getAccessToken, getTokenType } from "../../utils/auth";
-import type { PreMatchLineupResponse, UpcomingBadgeResponse, UpcomingDetailResponse } from "./upcomingDetailtypes";
+import type { ExtraStatsResponse, PreMatchLineupResponse, UpcomingBadgeResponse, UpcomingDetailResponse } from "./upcomingDetailtypes";
 
 function authHeader(): Record<string, string> {
   const token = getAccessToken();
@@ -54,4 +54,16 @@ export async function fetchPreMatchLineup(p: { country: string; league: string; 
   const ct = res.headers.get("content-type") ?? "";
   if (!res.ok || !ct.includes("application/json")) throw new Error(`HTTP ${res.status} ${res.statusText}`);
   return res.json() as Promise<PreMatchLineupResponse>;
+}
+
+/** GET /v1/api/upcoming-detail/extra-stats?country=&league=&home=&away=（時間帯別の得点・退場・移動距離・天気。2026-12-13 追加） */
+export async function fetchUpcomingExtraStats(p: { country: string; league: string; home: string; away: string }): Promise<ExtraStatsResponse> {
+  const q = new URLSearchParams({ country: p.country, league: p.league, home: p.home, away: p.away });
+  const res = await fetch(`/v1/api/upcoming-detail/extra-stats?${q.toString()}`, {
+    cache: "no-store",
+    headers: { Accept: "application/json", ...authHeader() },
+  });
+  const ct = res.headers.get("content-type") ?? "";
+  if (!res.ok || !ct.includes("application/json")) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+  return res.json() as Promise<ExtraStatsResponse>;
 }

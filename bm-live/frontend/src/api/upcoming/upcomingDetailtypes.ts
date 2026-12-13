@@ -234,3 +234,86 @@ export type PreMatchLineupResponse = {
   finished: boolean;
   substitutions: LineupSubstitution[];
 };
+
+/** 試合予定の詳細の追加の統計（GET /v1/api/upcoming-detail/extra-stats。2026-12-13 追加・同日 順位とアイコンを追加）
+ *  〜Rank はリーグ・シーズンの中の順位（1試合平均で比べる。比べられなければ null） */
+export type SegmentStats = {
+  order: number;
+  segment: string;
+  goalsFor: number;
+  goalsAgainst: number;
+  yellow: number;
+  goalsForRank: number | null;
+  goalsAgainstRank: number | null;
+  yellowRank: number | null;
+};
+
+export type RedCardStats = {
+  games: number;
+  win: number;
+  draw: number;
+  lose: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  /** 退場が出た時間帯が分かった試合 */
+  timedGames: number;
+  /** 退場が出た時間帯より後の得点・失点 */
+  afterFor: number;
+  afterAgainst: number;
+  /** 勝ち点（1試合平均）のリーグ順位（同じ状況の試合があるチームの中） */
+  rank: number | null;
+  rankOf: number;
+};
+
+export type RecordRow = {
+  band: string;
+  label: string;
+  games: number;
+  win: number;
+  draw: number;
+  lose: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  rank: number | null;
+  rankOf: number;
+};
+
+export type TeamExtraStats = {
+  team: string;
+  season: string | null;
+  country: string | null;
+  league: string | null;
+  otherLeague: boolean;
+  leagueTeams: number;
+  games: number;
+  ppg: number | null;
+  ppgRank: number | null;
+  segmentGames: number;
+  segments: SegmentStats[];
+  firstHalfFor: number;
+  firstHalfAgainst: number;
+  secondHalfFor: number;
+  secondHalfAgainst: number;
+  firstHalfForRank: number | null;
+  firstHalfAgainstRank: number | null;
+  secondHalfForRank: number | null;
+  secondHalfAgainstRank: number | null;
+  yellow: number;
+  oppYellow: number;
+  yellowRank: number | null;
+  oppYellowRank: number | null;
+  ownRed: RedCardStats | null;
+  oppRed: RedCardStats | null;
+  distance: RecordRow[];
+  noLocation: boolean;
+  weather: RecordRow[];
+  /** この統計から作ったアイコン（上り調子・終盤に強い など） */
+  badges: TeamBadge[];
+};
+
+export type ExtraStatsResponse = {
+  home: TeamExtraStats;
+  away: TeamExtraStats;
+  travelKm: number | null;
+  travelBand: string | null;
+};

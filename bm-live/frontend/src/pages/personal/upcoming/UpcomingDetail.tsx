@@ -21,6 +21,7 @@ import VenueBox from "../venue/VenueBox";
 import CupFatigueBox from "../component/cupFatigue/CupFatigueBox";
 import TeamBadgesBox from "./TeamBadgesBox";
 import LineupBox from "./LineupBox";
+import ExtraStatsBox from "./ExtraStatsBox";
 
 export const UPCOMING_DETAIL_PATH = "/upcoming-detail";
 
@@ -89,6 +90,8 @@ export default function UpcomingDetail() {
                   <Card title="ゴール数などの統計">
                     <StatsCompare hs={d.homeStats} aw={d.awayStats} />
                   </Card>
+                  {/* 2026-12-13: 時間帯別のゴール・退場者が出た試合・移動距離別・天気別 */}
+                  <ExtraStatsBox country={country} league={league} home={home} away={away} />
                   <Card title="順位表" note={d.standingSource === "STATS" && d.standingSeason ? `${d.standingSeason} シーズン` : d.standingSource === "STATIC" ? "終了済の試合から計算" : undefined}>
                     <StandingsTable rows={d.standings} country={d.country} league={d.league} source={d.standingSource ?? null} />
                   </Card>
