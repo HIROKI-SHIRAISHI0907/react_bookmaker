@@ -34,7 +34,7 @@ type FutureRunModeUi = "WEEK" | "NEXT_DAY_ONLY" | "SPECIFIC_DATE_FUTURE" | "SPEC
 
 type ProgressRes = {
   taskId?: string;
-  status?: "RUNNING" | "STOPPED" | "NOT_FOUND" | string;
+  status?: "RUNNING" | "STOPPED" | "SKIPPED" | "NOT_FOUND" | string;
   percent?: number | null;
   teamsDone?: number | null;
   teamsTotal?: number | null;
@@ -94,6 +94,8 @@ function statusTone(status?: string): BadgeTone {
   if (s === "RUNNING") return "ok";
   if (s === "STOPPED") return "neutral";
   if (s === "NOT_FOUND") return "warn";
+  // 2026-12-15: 別の実行が動いていたため見送った（スクレイパーの二重起動防止）
+  if (s === "SKIPPED") return "warn";
   if (!s) return "neutral";
   return "info";
 }
@@ -297,7 +299,11 @@ export default function ManualScrapePage() {
         info="ECS起動（RUN）と進捗監視"
         description="B005 は特定日（未来 / 過去）・翌日取得、B007 は all_league_master.csv からマスタ登録まで対応しています。"
       >
-        <StatusBadge tone={statusTone(status)}>{status ?? "-"}</StatusBadge>
+        <StatusBadge tone={statusTone(status)}>
+          <span title={status === "SKIPPED" ? progressQuery.data?.message ?? undefined : undefined}>
+            {status === "SKIPPED" ? "SKIPPED（見送り）" : status ?? "-"}
+          </span>
+        </StatusBadge>
         {busy ? <StatusBadge tone="warn">処理中…</StatusBadge> : <StatusBadge tone="neutral">待機中</StatusBadge>}
         <ConsoleButton onClick={() => void progressQuery.refetch()} disabled={busy} loading={progressQuery.isFetching}>
           {!progressQuery.isFetching && <RefreshCw className="h-3.5 w-3.5" />}
